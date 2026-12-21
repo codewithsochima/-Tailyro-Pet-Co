@@ -1,0 +1,69 @@
+
+# =====================================
+# DEPENDENCIES
+# =====================================
+node_modules/
+**/node_modules/
+
+# =====================================
+# ENVIRONMENT FILES - KEEP SECRET
+# =====================================
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# =====================================
+# GENERATED AND BUILD FILES
+# =====================================
+dist/
+**/dist/
+build/
+**/build/
+coverage/
+
+# Prisma generated client
+backend/generated/prisma/
+
+# =====================================
+# LOG FILES
+# =====================================
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# =====================================
+# OPERATING SYSTEM FILES
+# =====================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =====================================
+# EDITOR SETTINGS
+# =====================================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# =====================================
+# TEST AND TEMPORARY FILES
+# =====================================
+*.tmp
+*.temp
+.cache/
+.turbo/
+
+# =====================================
+# SECURITY
+# =====================================
+*.pem
+*.key
+*.p12
+*.pfx
+
+# AI assistant generated files
+.agents/
+.claude/
+.windsurf/
