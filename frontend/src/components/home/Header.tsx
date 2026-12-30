@@ -46,10 +46,7 @@ export default function Header({
   return (
     <>
       <header className="site-header">
-        {/* MAIN HEADER */}
         <div className="nav-main">
-
-          {/* MOBILE MENU */}
           <button
             className="mobile-menu icon-button"
             type="button"
@@ -61,10 +58,9 @@ export default function Header({
             {menuOpen ? <X size={23} /> : <Menu size={23} />}
           </button>
 
-          {/* TAILYRO BRAND */}
           <a
             className="brand"
-            href="#top"
+            href="/"
             aria-label="Tailyro Pet Co. home"
             onClick={() => handlePetNavigation(undefined)}
           >
@@ -77,7 +73,6 @@ export default function Header({
             </span>
           </a>
 
-          {/* SEARCH */}
           <form
             className="search-box"
             onSubmit={handleSearch}
@@ -96,9 +91,7 @@ export default function Header({
             </button>
           </form>
 
-          {/* HEADER ACTIONS */}
           <div className="nav-actions">
-
             <a href="#help" aria-label="Help">
               <CircleHelp />
               <span>Help</span>
@@ -120,18 +113,16 @@ export default function Header({
               <b>{cart}</b>
               <ChevronDown size={12} />
             </a>
-
           </div>
         </div>
 
-        {/* CATEGORY NAVIGATION */}
         <nav
           id="main-navigation"
           className={`nav-categories${menuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation"
         >
           <a
-            href="#products"
+            href="/dog"
             onClick={() => handlePetNavigation('dog')}
           >
             Dog
@@ -139,7 +130,7 @@ export default function Header({
           </a>
 
           <a
-            href="#products"
+            href="/cat"
             onClick={() => handlePetNavigation('cat')}
           >
             Cat
@@ -147,32 +138,30 @@ export default function Header({
           </a>
 
           <a
-            href="#categories"
+            href="/"
             onClick={() => handlePetNavigation(undefined)}
           >
             Shop All Pets
             <ChevronDown />
           </a>
 
-          <a href="#deals" onClick={closeMenu}>
+          <a href="/#deals" onClick={closeMenu}>
             Deals
           </a>
 
-          <a href="#products" onClick={closeMenu}>
+          <a href="/#products" onClick={closeMenu}>
             New Arrivals
           </a>
 
-          <a href="#gifts" onClick={closeMenu}>
+          <a href="/#gifts" onClick={closeMenu}>
             Gift Shop
           </a>
-
         </nav>
       </header>
 
-      {/* PROMOTIONAL STRIP */}
       <div className="top-strip">
         <span>Love Them. Spoil Them. Tailyro.</span>
-        <a href="#categories">Shop dogs & cats</a>
+        <a href="/#categories">Shop dogs & cats</a>
       </div>
     </>
   );
