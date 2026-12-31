@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { ArrowLeft, Eye, EyeOff, PawPrint, ShieldCheck, UserRound } from 'lucide-react';
 import {
   fetchCurrentCustomer,
@@ -266,7 +266,7 @@ export default function CustomerAuthPage() {
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+const styles: Record<string, CSSProperties> = {
   page: { minHeight: '100vh', boxSizing: 'border-box', padding: '28px 18px 36px', background: 'linear-gradient(145deg, #f4f7fc 0%, #eef3fb 100%)', color: '#172b48', fontFamily: 'Manrope, Inter, ui-sans-serif, system-ui, sans-serif', display: 'flex', flexDirection: 'column', alignItems: 'center' },
   back: { alignSelf: 'flex-start', display: 'inline-flex', alignItems: 'center', gap: 8, color: '#31527e', textDecoration: 'none', fontSize: 13, fontWeight: 800, marginBottom: 22 },
   panel: { width: 'min(100%, 460px)', boxSizing: 'border-box', padding: '34px clamp(22px, 6vw, 42px)', border: '1px solid #e3eaf4', borderRadius: 18, background: '#fff', boxShadow: '0 18px 55px rgba(20, 48, 88, .09)' },
