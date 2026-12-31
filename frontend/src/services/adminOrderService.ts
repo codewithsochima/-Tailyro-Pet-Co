@@ -32,6 +32,14 @@ export interface AdminOrder {
   createdAt: string;
   updatedAt: string;
   items: AdminOrderItem[];
+  statusHistory?: {
+    id: string;
+    fromStatus: string;
+    toStatus: string;
+    note: string | null;
+    createdAt: string;
+    admin: { fullName: string };
+  }[];
 }
 
 export interface AdminOrderPagination {
