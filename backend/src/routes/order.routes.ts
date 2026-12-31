@@ -167,6 +167,18 @@ router.get("/admin/:orderId", requireAdmin, async (req, res) => {
             lineTotal: true,
           },
         },
+        statusHistory: {
+          orderBy: { createdAt: "desc" },
+          take: 20,
+          select: {
+            id: true,
+            fromStatus: true,
+            toStatus: true,
+            note: true,
+            createdAt: true,
+            admin: { select: { fullName: true } },
+          },
+        },
       },
     });
 
