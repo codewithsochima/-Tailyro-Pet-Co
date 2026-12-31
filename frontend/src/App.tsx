@@ -153,6 +153,10 @@ function AppContent() {
     return <CustomerAuthPage />;
   }
 
+  if (path === '/my-orders') {
+    return <CustomerAuthPage ordersOnly />;
+  }
+
   if (path === '/checkout') {
     return <CheckoutPage />;
   }
