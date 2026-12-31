@@ -19,6 +19,7 @@ import {
   Moon,
   MoreHorizontal,
   Package,
+  PawPrint,
   Plus,
   Search,
   Settings,
@@ -577,7 +578,7 @@ export default function AdminDashboard() {
         ].join(' ')}
       >
         <div className="admin-brand">
-          <div className="admin-brand-mark">T</div>
+          <div className="admin-brand-mark"><PawPrint size={27} strokeWidth={2.5} /></div>
           <div className="admin-brand-copy">
             <div className="admin-brand-name">tailyro</div>
             <div className="admin-brand-caption">STORE ADMINISTRATION</div>
