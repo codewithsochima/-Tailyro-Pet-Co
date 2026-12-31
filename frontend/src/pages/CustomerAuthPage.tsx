@@ -8,6 +8,7 @@ import {
   registerCustomer,
   type Customer,
 } from '../services/customerAuthService';
+import { fetchCustomerOrders, type CustomerOrder } from '../services/orderService';
 
 declare global {
   interface Window {
@@ -45,6 +46,9 @@ export default function CustomerAuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [orders, setOrders] = useState<CustomerOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
   const googleButtonRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -61,6 +65,34 @@ export default function CustomerAuthPage() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (!customer) {
+      setOrders([]);
+      setOrdersError('');
+      setOrdersLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setOrdersLoading(true);
+    setOrdersError('');
+
+    fetchCustomerOrders()
+      .then((customerOrders) => {
+        if (!cancelled) setOrders(customerOrders);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setOrdersError(err instanceof Error ? err.message : 'Unable to load your orders.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [customer]);
 
   const handleGoogleCredential = useCallback(async (idToken: string) => {
     setBusy(true);
@@ -203,6 +235,40 @@ export default function CustomerAuthPage() {
               <div style={styles.profileRow}><span>Email</span><strong>{customer.email}</strong></div>
               {customer.phone && <div style={styles.profileRow}><span>Phone</span><strong>{customer.phone}</strong></div>}
             </div>
+            <section style={styles.ordersSection}>
+              <h2 style={styles.ordersHeading}>Your orders</h2>
+              {ordersLoading ? (
+                <p style={styles.ordersMessage}>Loading your order history...</p>
+              ) : ordersError ? (
+                <p role="alert" style={styles.error}>{ordersError}</p>
+              ) : orders.length === 0 ? (
+                <p style={styles.ordersMessage}>You have no orders yet. Orders placed while signed in will appear here.</p>
+              ) : (
+                <div style={styles.ordersList}>
+                  {orders.map((order) => (
+                    <article key={order.id} style={styles.orderCard}>
+                      <div style={styles.orderTop}>
+                        <strong>#{order.orderNumber}</strong>
+                        <span style={styles.orderStatus}>{order.status.replace(/_/g, ' ')}</span>
+                      </div>
+                      <p style={styles.orderDate}>{new Date(order.createdAt).toLocaleDateString()}</p>
+                      <div style={styles.orderItems}>
+                        {order.items.map((item) => (
+                          <div key={item.id} style={styles.orderItem}>
+                            <span>{item.productName} × {item.quantity}</span>
+                            <strong>{order.currency} {Number(item.lineTotal).toFixed(2)}</strong>
+                          </div>
+                        ))}
+                      </div>
+                      <div style={styles.orderTotal}>
+                        <span>Total · {order.paymentStatus.replace(/_/g, ' ')}</span>
+                        <strong>{order.currency} {Number(order.total).toFixed(2)}</strong>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
             <a href="/" style={styles.primaryLink}>Continue shopping</a>
             <button type="button" onClick={() => void handleSignOut()} disabled={busy} style={styles.textButton}>
               {busy ? 'Signing out...' : 'Sign out'}
@@ -296,6 +362,17 @@ const styles: Record<string, CSSProperties> = {
   successArea: { textAlign: 'center' },
   successIcon: { width: 58, height: 58, display: 'grid', placeItems: 'center', margin: '0 auto 17px', borderRadius: '50%', background: '#eaf6ee', color: '#27804a' },
   profile: { margin: '22px 0', padding: '4px 14px', border: '1px solid #e5ebf3', borderRadius: 10, textAlign: 'left' },
+  ordersSection: { margin: '0 0 20px', textAlign: 'left' },
+  ordersHeading: { margin: '0 0 12px', color: '#172b48', fontSize: 16 },
+  ordersMessage: { color: '#718096', fontSize: 12, lineHeight: 1.6 },
+  ordersList: { display: 'grid', gap: 12 },
+  orderCard: { padding: 13, border: '1px solid #e5ebf3', borderRadius: 10, background: '#fff' },
+  orderTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, color: '#172b48', fontSize: 12 },
+  orderStatus: { color: '#31527e', background: '#edf3fc', borderRadius: 20, padding: '4px 8px', fontSize: 9, fontWeight: 800 },
+  orderDate: { margin: '7px 0 10px', color: '#8793a3', fontSize: 10 },
+  orderItems: { display: 'grid', gap: 7, padding: '9px 0', borderTop: '1px solid #edf1f6', borderBottom: '1px solid #edf1f6' },
+  orderItem: { display: 'flex', justifyContent: 'space-between', gap: 10, color: '#52647d', fontSize: 10 },
+  orderTotal: { display: 'flex', justifyContent: 'space-between', gap: 10, paddingTop: 10, color: '#172b48', fontSize: 11, fontWeight: 800 },
   profileRow: { display: 'flex', justifyContent: 'space-between', gap: 12, padding: '12px 0', borderBottom: '1px solid #edf1f6', fontSize: 11 },
   primaryLink: { display: 'block', padding: 14, borderRadius: 8, background: '#0754c7', color: '#fff', textDecoration: 'none', fontSize: 13, fontWeight: 900 },
   textButton: { marginTop: 13, padding: 8, border: 0, background: 'transparent', color: '#66778e', font: 'inherit', fontSize: 12, fontWeight: 800, cursor: 'pointer' },
