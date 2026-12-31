@@ -5,6 +5,7 @@ import { prisma } from "./lib/prisma.js";
 import productRoutes from "./routes/product.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import adminAuthRoutes from "./routes/adminAuth.routes.js";
+import customerAuthRoutes from "./routes/customerAuth.routes.js";
 
 dotenv.config();
 
@@ -83,6 +84,9 @@ app.use("/api/orders", orderRoutes);
 
 // Administrator authentication and session endpoints
 app.use("/api/admin/auth", adminAuthRoutes);
+
+// Customer registration, email/password login, Google login and sessions
+app.use("/api/customer/auth", customerAuthRoutes);
 
 // Start server
 app.listen(PORT, () => {
