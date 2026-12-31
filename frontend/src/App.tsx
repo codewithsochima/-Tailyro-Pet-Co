@@ -6,6 +6,7 @@ import DepartmentPage from './pages/DepartmentPage';
 import ProductPage from './pages/ProductPage';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
+import AdminDashboard from './pages/AdminDashboard';
 
 import { CartProvider } from './context/CartContext';
 import {
@@ -71,6 +72,10 @@ function AppContent() {
       cancelled = true;
     };
   }, [productSlug]);
+
+  if (path === '/admin') {
+    return <AdminDashboard />;
+  }
 
   if (path === '/checkout') {
     return <CheckoutPage />;
