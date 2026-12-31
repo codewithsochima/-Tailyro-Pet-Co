@@ -56,13 +56,13 @@ This file is the persistent checklist for completed work, the current stopping p
 - User browser-tested PENDING → APPROVED; the new status persisted after refresh.
 - Fixed the frontend so successful status updates reload the order detail and its audit history immediately.
 - User has now confirmed the status history appears immediately after a status change, without refreshing the page.
-- User additionally browser-tested APPROVED → PROCESSING and PROCESSING → SHIPPED; both entries appeared in the history with timestamps.
+- User additionally browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
 
 ## Current stopping point
 
 Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed a PENDING → APPROVED update, persistence after refresh, and immediate display of its audit-history entry.
 
-**Next step:** test SHIPPED → DELIVERED and invalid/terminal transition protection, then agree the meaning of each order status and the intended payment/stock lifecycle before implementing any payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
+**Next step:** test invalid/terminal transition protection, then agree the meaning of each order status and the intended payment/stock lifecycle before implementing any payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -77,8 +77,8 @@ Admin order viewing and the first status-management flow are implemented and bui
 - [x] User applied the order-status-history migration, generated Prisma Client, and confirmed backend and frontend builds passed.
 - [x] Browser-tested PENDING → APPROVED and confirmed the new status persists after refresh.
 - [x] Fixed and verified immediate status-history refresh after a successful update; user confirmed history appears without a page refresh.
-- [x] Browser-test PENDING → APPROVED, APPROVED → PROCESSING, and PROCESSING → SHIPPED; verify history entries appear immediately and include timestamps.
-- [ ] Browser-test SHIPPED → DELIVERED, invalid transition protection, and terminal-state protection.
+- [x] Browser-test PENDING → APPROVED, APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; verify history entries appear immediately with timestamps and final status persists after refresh.
+- [ ] Browser-test invalid transition protection and terminal-state protection.
 - [ ] Define the broader order lifecycle clearly, including what PENDING means and how manual approval relates to future payment collection.
 - [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
 - [ ] Decide stock reservation/decrement and restoration rules only as part of the payment/cancellation/fulfilment lifecycle. Current checkout intentionally does not decrement stock.
