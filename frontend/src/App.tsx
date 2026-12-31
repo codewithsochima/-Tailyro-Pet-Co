@@ -81,10 +81,10 @@ function AdminRoute() {
 
 function AppContent() {
   const path = window.location.pathname
-    .replace(/\\/+$/, '')
+    .replace(/\/+$/, '')
     .toLowerCase();
 
-  const productMatch = path.match(/^\\/product\\/([^/]+)$/);
+  const productMatch = path.match(/^\/product\/([^/]+)$/);
 
   const productSlug = productMatch
     ? decodeURIComponent(productMatch[1])
