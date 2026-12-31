@@ -122,13 +122,13 @@ const kpis = [
 
 const styles = `
   .admin-root {
-    --admin-bg: #f7f7fa;
+    --admin-bg: #f4f7fc;
     --admin-surface: #ffffff;
-    --admin-text: #20202a;
-    --admin-muted: #858591;
-    --admin-border: #ececf1;
-    --admin-accent: #b70569;
-    --admin-accent-soft: #fff0f7;
+    --admin-text: #172b48;
+    --admin-muted: #718096;
+    --admin-border: #e2e8f0;
+    --admin-accent: #0754c7;
+    --admin-accent-soft: #e9f0ff;
     min-height: 100vh;
     background: var(--admin-bg);
     color: var(--admin-text);
@@ -143,15 +143,15 @@ const styles = `
     --admin-text: #f5f5f7;
     --admin-muted: #a0a0ad;
     --admin-border: #30303b;
-    --admin-accent-soft: #392034;
+    --admin-accent-soft: #173b70;
   }
 
   .admin-root * { box-sizing: border-box; }
   .admin-sidebar {
     width: 252px;
     flex-shrink: 0;
-    background: #19151d;
-    color: #f8f5f8;
+    background: #092b62;
+    color: #ffffff;
     min-height: 100vh;
     padding: 25px 15px;
     display: flex;
@@ -169,7 +169,7 @@ const styles = `
     height: 38px;
     width: 38px;
     border-radius: 12px;
-    background: #b70569;
+    background: #0754c7;
     color: white;
     display: grid;
     place-items: center;
@@ -177,10 +177,10 @@ const styles = `
     font-size: 19px;
   }
   .admin-brand-name { font-size: 19px; font-weight: 750; letter-spacing: -.7px; }
-  .admin-brand-caption { color: #a69ba8; font-size: 10px; margin-top: 2px; }
+  .admin-brand-caption { color: #c7d7ef; font-size: 10px; margin-top: 2px; }
   .admin-nav-group { margin-bottom: 22px; }
   .admin-nav-title {
-    color: #817783;
+    color: #9fb4d1;
     font-size: 10px;
     font-weight: 750;
     letter-spacing: 1.1px;
@@ -190,7 +190,7 @@ const styles = `
     width: 100%;
     border: 0;
     background: transparent;
-    color: #bcb4c0;
+    color: #dbe7f7;
     border-radius: 9px;
     padding: 11px 12px;
     display: flex;
@@ -202,8 +202,8 @@ const styles = `
     margin: 2px 0;
     transition: background .15s, color .15s;
   }
-  .admin-nav-item:hover { background: #29232d; color: white; }
-  .admin-nav-item.active { background: #3a2032; color: #ff9bcf; font-weight: 650; }
+  .admin-nav-item:hover { background: #123c83; color: white; }
+  .admin-nav-item.active { background: #173b70; color: #ffce36; font-weight: 650; }
   .admin-nav-item svg { flex-shrink: 0; }
   .admin-sidebar.collapsed .admin-brand { justify-content: center; padding-left: 0; padding-right: 0; }
   .admin-sidebar.collapsed .admin-nav-title,
@@ -211,7 +211,7 @@ const styles = `
   .admin-sidebar.collapsed .admin-brand-copy,
   .admin-sidebar.collapsed .admin-sidebar-bottom span { display: none; }
   .admin-sidebar.collapsed .admin-nav-item { justify-content: center; padding: 12px 0; }
-  .admin-sidebar-bottom { margin-top: auto; border-top: 1px solid #39313c; padding-top: 16px; }
+  .admin-sidebar-bottom { margin-top: auto; border-top: 1px solid #254b7b; padding-top: 16px; }
   .admin-profile {
     display: flex;
     align-items: center;
@@ -223,14 +223,14 @@ const styles = `
     width: 34px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: #4c3446;
-    color: #ffd8ed;
+    background: #123c83;
+    color: #ffce36;
     display: grid;
     place-items: center;
     font-weight: 750;
   }
   .admin-profile-name { font-size: 12px; font-weight: 650; }
-  .admin-profile-role { color: #a69ba8; font-size: 10px; margin-top: 3px; }
+  .admin-profile-role { color: #c7d7ef; font-size: 10px; margin-top: 3px; }
   .admin-main { min-width: 0; flex: 1; }
   .admin-topbar {
     height: 74px;
@@ -286,7 +286,7 @@ const styles = `
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #e53e72;
+    background: #ffce36;
     top: 7px;
     right: 7px;
     border: 1px solid var(--admin-surface);
@@ -375,7 +375,7 @@ const styles = `
   }
   .admin-chart-placeholder strong { color: var(--admin-text); font-size: 12px; }
   .admin-chart-placeholder span { font-size: 11px; }
-  .admin-chart-placeholder svg { color: #c5a0b6; }
+  .admin-chart-placeholder svg { color: #8fb5ef; }
   .admin-chart-legend {
     display: flex;
     justify-content: flex-end;
@@ -431,7 +431,7 @@ const styles = `
     display: flex;
     align-items: flex-start;
     gap: 11px;
-    border: 1px solid #e8d9e2;
+    border: 1px solid #cbdcf8;
     background: var(--admin-accent-soft);
     color: var(--admin-text);
     border-radius: 11px;
@@ -584,7 +584,7 @@ export default function AdminDashboard() {
           </div>
           <button
             className="admin-icon-button"
-            style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: '#aaa' }}
+            style={{ marginLeft: 'auto', background: 'transparent', border: 0, color: '#e9f0ff' }}
             onClick={() => setCollapsed(!collapsed)}
             aria-label="Toggle sidebar"
           >
