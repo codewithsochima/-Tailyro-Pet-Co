@@ -54,6 +54,7 @@ This file is the persistent checklist for completed work, the current stopping p
 - Allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
 - User applied the status-history migration, generated Prisma Client, and confirmed both backend and frontend builds passed.
 - User browser-tested PENDING → APPROVED and PENDING → REJECTED; status history showed the transition and administrator name.
+- User confirmed REJECTED, like DELIVERED, has a disabled status dropdown and cannot be changed through the admin UI.
 - Fixed the frontend so successful status updates reload the order detail and its audit history immediately.
 - User has now confirmed the status history appears immediately after a status change, without refreshing the page.
 - User additionally browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
@@ -62,7 +63,7 @@ This file is the persistent checklist for completed work, the current stopping p
 
 Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed a PENDING → APPROVED update, persistence after refresh, and immediate display of its audit-history entry.
 
-**Next step:** confirm REJECTED is also locked against further changes, then decide whether to exercise CANCELLED and direct API rejection tests. After status-protection checks, agree the meaning of each order status and the intended payment/stock lifecycle before implementing payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
+**Next step:** explain and agree the separate order-status, payment-status, and stock lifecycle. Then decide whether to test CANCELLED and backend rejection of invalid transitions before designing payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -80,7 +81,8 @@ Admin order viewing and the first status-management flow are implemented and bui
 - [x] Browser-test PENDING → APPROVED, APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; verify history entries appear immediately with timestamps and final status persists after refresh.
 - [x] Browser-tested REJECTED as a PENDING → REJECTED transition; the history records the change and administrator name.
 - [x] Confirmed DELIVERED has no available status dropdown, preventing further changes in the admin UI.
-- [ ] Confirm REJECTED also has no available status dropdown; test CANCELLED terminal protection and backend rejection of invalid transitions where practical.
+- [x] Confirmed REJECTED also has a disabled status dropdown, preventing further changes in the admin UI.
+- [ ] Test CANCELLED terminal protection and backend rejection of invalid transitions where practical.
 - [ ] Define the broader order lifecycle clearly, including what PENDING means and how manual approval relates to future payment collection.
 - [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
 - [ ] Decide stock reservation/decrement and restoration rules only as part of the payment/cancellation/fulfilment lifecycle. Current checkout intentionally does not decrement stock.
