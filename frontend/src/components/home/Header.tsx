@@ -183,6 +183,10 @@ export default function Header({
           <a href="/#gifts" onClick={closeMenu}>
             Gift Shop
           </a>
+
+          <a href="/customer" onClick={closeMenu}>
+            My Orders
+          </a>
         </nav>
       </header>
 
