@@ -112,7 +112,7 @@ export default function CustomerAuthPage() {
       script.addEventListener('load', renderGoogleButton);
     }
     return () => { cancelled = true; };
-  }, [mode, customer, handleGoogleCredential]);
+  }, [mode, customer, checkingSession, handleGoogleCredential]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
