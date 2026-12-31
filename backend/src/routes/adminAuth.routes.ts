@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import {
   createAdminSessionCookie,
   clearAdminSessionCookie,
@@ -65,7 +65,7 @@ function clearLoginAttempts(key: string): void {
   loginAttempts.delete(key);
 }
 
-function setSessionCookie(res: Parameters<typeof router.post>[1] extends never ? never : any, adminId: string) {
+function setSessionCookie(res: Response, adminId: string) {
   const token = createAdminSessionToken(adminId);
   res.setHeader("Set-Cookie", createAdminSessionCookie(token));
 }
