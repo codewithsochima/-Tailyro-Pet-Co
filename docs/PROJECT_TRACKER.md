@@ -50,6 +50,8 @@ Admin order list and detail browser verification passed for three existing order
 ## Deferred work — complete in the agreed sequence
 
 ### 1. Finish admin order management
+- [ ] Replace CUID-looking public order references with a clear, unique, customer/store-owner-friendly order number (proposed format: `TLY-YYYYMMDD-0001`). Keep the existing database `id` unchanged for internal relationships; use the readable order number in the admin list, detail view, customer order history, and order confirmation.
+- [ ] Backfill the three existing orders with readable order numbers in a safe, deterministic order (oldest first), preserving all order records and relationships.
 - [ ] Decide and implement safe admin order-status updates (with allowed transitions, validation, and auditability).
 - [ ] Define the order lifecycle clearly, including what PENDING means and when orders can become APPROVED, PROCESSING, SHIPPED, DELIVERED, REJECTED, or CANCELLED.
 - [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
