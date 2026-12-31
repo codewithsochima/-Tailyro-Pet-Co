@@ -44,6 +44,7 @@ model Customer {
   addresses Address[]
   pets      PetProfile[]
   orders    Order[]
+  orderStatusChanges OrderStatusHistory[]
 }
 
 model Address {
@@ -180,6 +181,7 @@ model Order {
 
   customer Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items    OrderItem[]
+  statusHistory OrderStatusHistory[]
 
   @@index([customerId])
   @@index([status])
@@ -206,6 +208,23 @@ model OrderItem {
   @@index([sourceProductId])
   @@index([cjProductId])
   @@index([cjVariantId])
+}
+
+
+model OrderStatusHistory {
+  id        String      @id @default(cuid())
+  orderId   String
+  adminId   String
+  fromStatus OrderStatus
+  toStatus   OrderStatus
+  note       String?
+  createdAt  DateTime    @default(now())
+
+  order Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@index([adminId])
 }
 
 enum AdminRole {
