@@ -147,7 +147,7 @@ export function createAdminSessionCookie(token: string): string {
 
   return [
     `${ADMIN_SESSION_COOKIE}=${token}`,
-    "Path=/api/admin",
+    "Path=/api",
     "HttpOnly",
     "SameSite=Strict",
     `Max-Age=${SESSION_DURATION_SECONDS}`,
@@ -162,7 +162,7 @@ export function clearAdminSessionCookie(): string {
 
   return [
     `${ADMIN_SESSION_COOKIE}=`,
-    "Path=/api/admin",
+    "Path=/api",
     "HttpOnly",
     "SameSite=Strict",
     "Max-Age=0",
