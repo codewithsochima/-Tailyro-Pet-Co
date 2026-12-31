@@ -683,6 +683,15 @@ export default function AdminDashboard({
       setStatusDraft(updated.status);
       setStatusMessage('Order status updated successfully.');
 
+      // Reload the selected order so its audit history appears immediately,
+      // without requiring the administrator to refresh the whole page.
+      try {
+        const orderWithHistory = await fetchAdminOrder(selectedOrder.id);
+        setSelectedOrder(orderWithHistory);
+      } catch {
+        setStatusMessage('Status updated. Refresh the order details to view its history.');
+      }
+
       try {
         const result = await fetchAdminOrders({
           page: orderPage,
