@@ -195,6 +195,10 @@ router.post("/", optionalCustomer, async (req, res) => {
         throw new Error("An order product could not be found.");
       }
 
+      if (variant.stockQuantity < requestedItem.quantity) {
+        throw new Error(`Insufficient stock for ${variant.product.name}.`);
+      }
+
       const unitPriceCents = Math.round(Number(variant.price) * 100);
       const lineTotalCents = unitPriceCents * requestedItem.quantity;
 
@@ -218,49 +222,29 @@ router.post("/", optionalCustomer, async (req, res) => {
     const shippingCost = 0;
     const total = subtotal;
 
-    const order = await prisma.$transaction(async (tx) => {
-      for (const item of orderItems) {
-        const stockUpdate = await tx.productVariant.updateMany({
-          where: {
-            id: item.variantId,
-            isActive: true,
-            stockQuantity: { gte: item.quantity },
-            product: { isActive: true },
-          },
-          data: {
-            stockQuantity: { decrement: item.quantity },
-          },
-        });
-
-        if (stockUpdate.count !== 1) {
-          throw new Error(`Insufficient stock for ${item.productName}.`);
-        }
-      }
-
-      return tx.order.create({
-        data: {
-          ...(customer ? { customerId: customer.id } : {}),
-          customerName: customerName.trim(),
-          customerEmail: email,
-          customerPhone: customerPhone.trim(),
-          country: country.trim(),
-          addressLine1: addressLine1.trim(),
-          addressLine2: isText(addressLine2) ? addressLine2.trim() : null,
-          city: city.trim(),
-          state: state.trim(),
-          postalCode: postalCode.trim(),
-          currency: "USD",
-          subtotal,
-          shippingCost,
-          total,
-          status: "PENDING",
-          paymentStatus: "PENDING",
-          items: {
-            create: orderItems.map(({ variantId: _variantId, ...item }) => item),
-          },
+    const order = await prisma.order.create({
+      data: {
+        ...(customer ? { customerId: customer.id } : {}),
+        customerName: customerName.trim(),
+        customerEmail: email,
+        customerPhone: customerPhone.trim(),
+        country: country.trim(),
+        addressLine1: addressLine1.trim(),
+        addressLine2: isText(addressLine2) ? addressLine2.trim() : null,
+        city: city.trim(),
+        state: state.trim(),
+        postalCode: postalCode.trim(),
+        currency: "USD",
+        subtotal,
+        shippingCost,
+        total,
+        status: "PENDING",
+        paymentStatus: "PENDING",
+        items: {
+          create: orderItems.map(({ variantId: _variantId, ...item }) => item),
         },
-        include: { items: true },
-      });
+      },
+      include: { items: true },
     });
 
     return res.status(201).json({
