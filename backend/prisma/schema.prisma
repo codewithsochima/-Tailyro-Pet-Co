@@ -158,7 +158,7 @@ model OrderNumberCounter {
 
 model Order {
   id              String        @id @default(cuid())
-  orderNumber     String        @unique @default(cuid())
+  orderNumber     String        @unique
   customerId      String?
   customerEmail   String
   customerName    String
