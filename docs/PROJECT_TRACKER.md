@@ -43,18 +43,23 @@ This file is the persistent checklist for completed work, the current stopping p
 
 ## Current stopping point
 
-Admin order list and detail browser verification passed for three existing orders. Readable order-number implementation has now been committed to GitHub but is awaiting local migration, build, and browser verification. The existing order IDs remain unchanged; the migration assigns readable order numbers to existing orders and seeds a per-day counter for future orders.
+Readable order numbers have been applied locally and the user confirmed they display correctly in the admin dashboard. Admin order-status management is now implemented in GitHub and is awaiting local migration, builds, and browser testing.
 
-**Current next step:** user pulls the latest `main`, applies the Prisma migration, generates the Prisma client, builds the backend, then browser-tests the admin list/detail and order confirmation. Do not proceed to status updates until readable order numbers are verified.
+**Current next step:** user pulls the latest `main`, applies the Prisma migration for order-status history, generates Prisma Client, builds backend and frontend, then browser-tests permitted status changes and the visible status history.
 
 ## Deferred work — complete in the agreed sequence
 
 ### 1. Finish admin order management
 - [x] Implement readable, unique order numbers in format `TLY-YYYYMMDD-0001`. The database `id` remains unchanged for internal relationships. Admin list/detail, customer order history, and checkout confirmation already display the `orderNumber` field.
 - [x] Add a migration that backfills existing orders deterministically (oldest first per UTC date) and seeds the per-day counter without deleting or recreating orders.
-- [ ] Apply the migration locally, generate Prisma Client, run the backend build, and browser-test existing order numbers and a newly created order.
-- [ ] Decide and implement safe admin order-status updates (with allowed transitions, validation, and auditability).
-- [ ] Define the order lifecycle clearly, including what PENDING means and when orders can become APPROVED, PROCESSING, SHIPPED, DELIVERED, REJECTED, or CANCELLED.
+- [x] User applied the readable-order-number migration, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard. A newly created order still needs a separate uniqueness/browser test.
+- [x] Implement admin order-status update endpoint with server-side transition validation and optimistic concurrency protection.
+- [x] Add an order-status history table recording previous/new status, administrator, optional note, and timestamp; expose the latest history in order details.
+- [x] Add admin dashboard controls for valid next statuses and a visible status-history section.
+- [x] Define allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
+- [ ] Apply the new order-status-history migration locally, generate Prisma Client, and run backend and frontend builds.
+- [ ] Browser-test status changes, invalid transition protection, visible audit history, and persistence after refresh.
+- [ ] Define the broader order lifecycle clearly, including what PENDING means and how manual approval relates to future payment collection.
 - [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
 - [ ] Decide stock reservation/decrement and restoration rules only as part of the payment/cancellation/fulfilment lifecycle. Current checkout intentionally does not decrement stock.
 - [ ] Browser-test admin order updates and verify they persist and display correctly.
