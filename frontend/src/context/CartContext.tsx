@@ -11,8 +11,13 @@ import {
 
 import { type Product } from '../data/home';
 
+export interface CartProduct extends Product {
+  variantId?: string;
+  stockQuantity?: number;
+}
+
 export interface CartItem {
-  product: Product;
+  product: CartProduct;
   quantity: number;
 }
 
@@ -20,7 +25,7 @@ interface CartContextType {
   items: CartItem[];
   cartCount: number;
   subtotal: number;
-  addToCart: (product: Product, quantity?: number) => void;
+  addToCart: (product: CartProduct, quantity?: number) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   removeFromCart: (productId: string) => void;
   clearCart: () => void;
@@ -33,6 +38,7 @@ const STORAGE_KEY = 'tailyro-shopping-cart';
 function loadCart(): CartItem[] {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
+
     if (!saved) return [];
 
     const parsed: CartItem[] = JSON.parse(saved);
@@ -59,7 +65,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
-  const addToCart = useCallback((product: Product, quantity = 1) => {
+  const addToCart = useCallback((product: CartProduct, quantity = 1) => {
     const amount = Math.max(1, Math.floor(quantity));
 
     setItems((current) => {
@@ -70,7 +76,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (existing) {
         return current.map((item) =>
           item.product.id === product.id
-            ? { ...item, quantity: item.quantity + amount }
+            ? {
+                ...item,
+                product: {
+                  ...item.product,
+                  ...product,
+                },
+                quantity: item.quantity + amount,
+              }
             : item
         );
       }

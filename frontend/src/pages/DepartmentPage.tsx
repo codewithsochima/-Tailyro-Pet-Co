@@ -1,5 +1,5 @@
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ChevronDown,
@@ -12,7 +12,8 @@ import {
 
 import Header from '../components/home/Header';
 import Photo from '../components/home/Photo';
-import { money, products, type Pet, type Product } from '../data/home';
+import { money, type Pet } from '../data/home';
+import { fetchProducts, type StoreProduct } from '../services/productService';
 import { useCart } from '../context/CartContext';
 
 interface DepartmentPageProps {
@@ -108,7 +109,7 @@ const departmentContent = {
   },
 } as const;
 
-function matchesCategory(product: Product, category: string) {
+function matchesCategory(product: StoreProduct, category: string) {
   if (category === 'all') return true;
 
   const name = product.name.toLowerCase();
@@ -132,12 +133,50 @@ export default function DepartmentPage({
   const { cartCount, addToCart } = useCart();
 
   const [query, setQuery] = useState('');
+  const [products, setProducts] = useState<StoreProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('featured');
   const [saleOnly, setSaleOnly] = useState(false);
   const [maxPrice, setMaxPrice] = useState('any');
   const [showFilters, setShowFilters] = useState(false);
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setError('');
+
+        const result = await fetchProducts();
+
+        if (!cancelled) {
+          setProducts(result);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Unable to load products. Please try again.',
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadProducts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const departmentProducts = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -187,9 +226,14 @@ export default function DepartmentPage({
     }
 
     return result;
-  }, [pet, category, query, saleOnly, maxPrice, sort]);
+  }, [products, pet, category, query, saleOnly, maxPrice, sort]);
 
-  const handleAddToCart = (product: Product) => {
+  const handleAddToCart = (product: StoreProduct) => {
+    if (!product.variantId) {
+      setNotice('This product is not currently available.');
+      return;
+    }
+
     addToCart(product);
     setNotice(`${product.name} added to your cart`);
 
@@ -235,7 +279,7 @@ export default function DepartmentPage({
           </div>
 
           <span className="department-count">
-            {departmentProducts.length} products
+            {loading ? 'Loading products...' : `${departmentProducts.length} products`}
           </span>
         </section>
 
@@ -433,95 +477,115 @@ export default function DepartmentPage({
             )}
 
             <div className="department-product-grid">
-              {departmentProducts.map((product) => {
-                const saving =
-                  product.compareAt - product.price;
+              {loading && (
+                <div className="department-empty">
+                  <p>Loading products...</p>
+                </div>
+              )}
 
-                const percent =
-                  saving > 0
-                    ? Math.round(
-                        (saving / product.compareAt) * 100
-                      )
-                    : 0;
+              {!loading && error && (
+                <div className="department-empty">
+                  <h3>Unable to load products</h3>
+                  <p>{error}</p>
+                </div>
+              )}
 
-                return (
-                  <article
-                    className="department-product-card"
-                    key={product.id}
-                  >
-                    <div className="department-product-photo">
-                      {saving > 0 && (
-                        <span className="department-sale-badge">
-                          Save {percent}%
-                        </span>
-                      )}
+              {!loading &&
+                !error &&
+                departmentProducts.map((product) => {
+                  const saving = product.compareAt - product.price;
 
-                      <a
-                        href={`/product/${product.id}`}
-                        aria-label={`View ${product.name}`}
-                      >
-                        <Photo
-                          file={product.image}
-                          alt={product.name}
-                        />
-                      </a>
+                  const percent =
+                    saving > 0
+                      ? Math.round(
+                          (saving / product.compareAt) * 100
+                        )
+                      : 0;
 
-                      <button
-                        type="button"
-                        className="department-quick-add"
-                        onClick={() => handleAddToCart(product)}
-                        aria-label={`Add ${product.name} to cart`}
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    <div className="department-product-info">
-                      <span className="department-product-brand">
-                        {product.brand}
-                      </span>
-
-                      <h3>
-                        <a href={`/product/${product.id}`}>
-                          {product.name}
-                        </a>
-                      </h3>
-
-                      <div className="department-product-price">
-                        <strong>{money(product.price)}</strong>
-
+                  return (
+                    <article
+                      className="department-product-card"
+                      key={product.id}
+                    >
+                      <div className="department-product-photo">
                         {saving > 0 && (
-                          <del>{money(product.compareAt)}</del>
+                          <span className="department-sale-badge">
+                            Save {percent}%
+                          </span>
                         )}
+
+                        <a
+                          href={`/product/${product.id}`}
+                          aria-label={`View ${product.name}`}
+                        >
+                          <Photo
+                            file={product.image}
+                            alt={product.name}
+                          />
+                        </a>
+
+                        <button
+                          type="button"
+                          className="department-quick-add"
+                          onClick={() => handleAddToCart(product)}
+                          aria-label={`Add ${product.name} to cart`}
+                          disabled={!product.variantId}
+                        >
+                          +
+                        </button>
                       </div>
 
-                      {saving > 0 && (
-                        <span className="department-saving">
-                          You save {money(saving)}
+                      <div className="department-product-info">
+                        <span className="department-product-brand">
+                          {product.brand}
                         </span>
-                      )}
 
-                      <span className="department-product-note">
-                        ✦ A thoughtful Tailyro find
-                      </span>
+                        <h3>
+                          <a href={`/product/${product.id}`}>
+                            {product.name}
+                          </a>
+                        </h3>
 
-                      <button
-                        type="button"
-                        className="department-add-button"
-                        onClick={() => handleAddToCart(product)}
-                      >
-                        Add to Cart
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
+                        <div className="department-product-price">
+                          <strong>{money(product.price)}</strong>
 
-              {departmentProducts.length === 0 && (
+                          {saving > 0 && (
+                            <del>{money(product.compareAt)}</del>
+                          )}
+                        </div>
+
+                        {saving > 0 && (
+                          <span className="department-saving">
+                            You save {money(saving)}
+                          </span>
+                        )}
+
+                        <span className="department-product-note">
+                          ✦ A thoughtful Tailyro find
+                        </span>
+
+                        <button
+                          type="button"
+                          className="department-add-button"
+                          onClick={() => handleAddToCart(product)}
+                          disabled={!product.variantId}
+                        >
+                          Add to Cart
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+
+              {!loading && !error && departmentProducts.length === 0 && (
                 <div className="department-empty">
                   <Filter size={28} />
                   <h3>No products found</h3>
-                  <p>Try changing your search or filters.</p>
+                  <p>
+                    {products.length === 0
+                      ? 'There are currently no published products available.'
+                      : 'Try changing your search or filters.'}
+                  </p>
 
                   <button type="button" onClick={resetFilters}>
                     Clear filters

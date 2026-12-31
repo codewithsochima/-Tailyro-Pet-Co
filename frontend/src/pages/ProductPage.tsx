@@ -11,10 +11,13 @@ import {
 import Header from '../components/home/Header';
 import Photo from '../components/home/Photo';
 import { money, products, type Product } from '../data/home';
-import { useCart } from '../context/CartContext';
+import { useCart, type CartProduct } from '../context/CartContext';
 
 interface ProductPageProps {
-  product: Product;
+  product: Product & {
+    variantId?: string;
+    stockQuantity?: number;
+  };
 }
 
 export default function ProductPage({ product }: ProductPageProps) {
@@ -37,8 +40,25 @@ export default function ProductPage({ product }: ProductPageProps) {
 
   const discount = product.compareAt > product.price;
 
+  const maxQuantity = product.stockQuantity;
+
   const handleAddToCart = () => {
-    addToCart(product, quantity);
+    if (!product.variantId) {
+      setNotice('This product is not yet available for ordering.');
+      window.setTimeout(() => setNotice(''), 2500);
+      return;
+    }
+
+    if (
+      typeof maxQuantity === 'number' &&
+      quantity > maxQuantity
+    ) {
+      setNotice(`Only ${maxQuantity} available.`);
+      window.setTimeout(() => setNotice(''), 2500);
+      return;
+    }
+
+    addToCart(product as CartProduct, quantity);
 
     setNotice(`${quantity} × ${product.name} added to cart`);
 
@@ -129,8 +149,16 @@ export default function ProductPage({ product }: ProductPageProps) {
                 <button
                   type="button"
                   aria-label="Increase quantity"
+                  disabled={
+                    typeof maxQuantity === 'number' &&
+                    quantity >= maxQuantity
+                  }
                   onClick={() =>
-                    setQuantity((value) => value + 1)
+                    setQuantity((value) =>
+                      typeof maxQuantity === 'number'
+                        ? Math.min(maxQuantity, value + 1)
+                        : value + 1
+                    )
                   }
                 >
                   <Plus size={16} />
@@ -142,6 +170,7 @@ export default function ProductPage({ product }: ProductPageProps) {
               className="product-detail-add"
               type="button"
               onClick={handleAddToCart}
+              disabled={!product.variantId}
             >
               <ShoppingBag size={19} />
               Add to Cart

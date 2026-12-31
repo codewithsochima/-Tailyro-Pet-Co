@@ -164,10 +164,11 @@ export default function CartPage() {
               <button
                 type="button"
                 className="shopping-cart-checkout"
-                disabled
-                title="Checkout will be implemented in the next phase"
+                onClick={() => {
+                  window.location.href = '/checkout';
+                }}
               >
-                Checkout — Coming next
+                Proceed to Checkout
               </button>
 
               <p className="shopping-cart-secure-note">

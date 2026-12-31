@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -10,6 +11,23 @@ datasource db {
 enum PetType {
   DOG
   CAT
+}
+
+enum OrderStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
 }
 
 model Customer {
@@ -25,6 +43,7 @@ model Customer {
 
   addresses Address[]
   pets      PetProfile[]
+  orders    Order[]
 }
 
 model Address {
@@ -129,4 +148,56 @@ model ProductImage {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique @default(cuid())
+  customerId      String?
+  customerEmail   String
+  customerName    String
+  customerPhone   String
+  country         String
+  addressLine1    String
+  addressLine2    String?
+  city            String
+  state           String
+  postalCode       String
+  currency        String        @default("USD")
+  subtotal        Decimal       @db.Decimal(12, 2)
+  shippingCost    Decimal       @default(0) @db.Decimal(12, 2)
+  total           Decimal       @db.Decimal(12, 2)
+  status          OrderStatus   @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  customer Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    OrderItem[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id              String   @id @default(cuid())
+  orderId         String
+  sourceProductId String
+  productName     String
+  productImage    String?
+  quantity        Int
+  unitPrice       Decimal  @db.Decimal(12, 2)
+  lineTotal       Decimal  @db.Decimal(12, 2)
+  cjProductId     String?
+  cjVariantId     String?
+  createdAt       DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([sourceProductId])
+  @@index([cjProductId])
+  @@index([cjVariantId])
 }

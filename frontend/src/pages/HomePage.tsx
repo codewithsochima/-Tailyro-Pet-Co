@@ -1,5 +1,5 @@
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -14,8 +14,12 @@ import {
 
 import Header from '../components/home/Header';
 import ProductCard from '../components/home/ProductCard';
-import { products, type Pet, type Product } from '../data/home';
+import { type Pet } from '../data/home';
 import { useCart } from '../context/CartContext';
+import {
+  fetchProducts,
+  type StoreProduct,
+} from '../services/productService';
 
 const categories: {
   name: string;
@@ -186,19 +190,65 @@ export default function HomePage() {
   const [activePetChoice, setActivePetChoice] = useState('All pets');
   const [activePetFilter, setActivePetFilter] = useState<Pet | null>(null);
   const [query, setQuery] = useState('');
+
+  const [catalogueProducts, setCatalogueProducts] = useState<
+    StoreProduct[]
+  >([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState('');
+
   const productRowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadCatalogue() {
+      try {
+        setProductsLoading(true);
+        setProductsError('');
+
+        const result = await fetchProducts();
+
+        if (mounted) {
+          setCatalogueProducts(result);
+        }
+      } catch (error) {
+        if (mounted) {
+          setProductsError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load products right now.'
+          );
+        }
+      } finally {
+        if (mounted) {
+          setProductsLoading(false);
+        }
+      }
+    }
+
+    loadCatalogue();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const scrollProductsForward = () => {
     const row = productRowRef.current;
+
     if (row) {
-      row.scrollBy({ left: row.clientWidth * 0.82, behavior: 'smooth' });
+      row.scrollBy({
+        left: row.clientWidth * 0.82,
+        behavior: 'smooth',
+      });
     }
   };
 
   const displayedProducts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
 
-    return products.filter((product) => {
+    return catalogueProducts.filter((product) => {
       const matchesPet =
         activePetFilter === null || product.pet === activePetFilter;
 
@@ -209,10 +259,11 @@ export default function HomePage() {
 
       return matchesPet && matchesSearch;
     });
-  }, [activePetFilter, query]);
+  }, [catalogueProducts, activePetFilter, query]);
 
-  const handleAddToCart = (product: Product) => {
+  const handleAddToCart = (product: StoreProduct) => {
     addProductToCart(product);
+
     setNotice(`${product.name} added to your cart`);
 
     window.setTimeout(() => {
@@ -233,6 +284,7 @@ export default function HomePage() {
     }
 
     const name = pet === 'cat' ? 'Cats' : 'Dogs';
+
     setActivePetChoice(name);
     setActivePetFilter(pet);
   };
@@ -325,18 +377,42 @@ export default function HomePage() {
 
           <div className="deal-tiles">
             <a href="#products" className="deal-tile deal-tile-play">
-              <img src="https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&fit=crop&w=1000&q=88" alt="Dog enjoying playtime with a toy" loading="lazy" />
-              <span className="deal-tile-copy"><b>Save on playtime</b><small>Toys and more for curious pets</small><em>Shop toys <ArrowRight size={14} /></em></span>
+              <img
+                src="https://images.unsplash.com/photo-1601758228041-f3b2795255f1?auto=format&fit=crop&w=1000&q=88"
+                alt="Dog enjoying playtime with a toy"
+                loading="lazy"
+              />
+              <span className="deal-tile-copy">
+                <b>Save on playtime</b>
+                <small>Toys and more for curious pets</small>
+                <em>Shop toys <ArrowRight size={14} /></em>
+              </span>
             </a>
 
             <a href="#products" className="deal-tile deal-tile-favourites">
-              <img src="https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=1000&q=88" alt="Happy dog ready for everyday essentials" loading="lazy" />
-              <span className="deal-tile-copy"><b>Everyday favourites</b><small>Discover selected Tailyro deals</small><em>Shop favourites <ArrowRight size={14} /></em></span>
+              <img
+                src="https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=1000&q=88"
+                alt="Happy dog ready for everyday essentials"
+                loading="lazy"
+              />
+              <span className="deal-tile-copy">
+                <b>Everyday favourites</b>
+                <small>Discover selected Tailyro deals</small>
+                <em>Shop favourites <ArrowRight size={14} /></em>
+              </span>
             </a>
 
             <a href="#categories" className="deal-tile deal-tile-food">
-              <img src="https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=1000&q=88" alt="Pet food served in a bowl" loading="lazy" />
-              <span className="deal-tile-copy"><b>Food deals</b><small>Good things for mealtime</small><em>Explore food <ArrowRight size={14} /></em></span>
+              <img
+                src="https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=1000&q=88"
+                alt="Pet food served in a bowl"
+                loading="lazy"
+              />
+              <span className="deal-tile-copy">
+                <b>Food deals</b>
+                <small>Good things for mealtime</small>
+                <em>Explore food <ArrowRight size={14} /></em>
+              </span>
             </a>
           </div>
         </section>
@@ -432,6 +508,7 @@ export default function HomePage() {
                 />
               ))}
             </div>
+
             {displayedProducts.length > 5 && (
               <button
                 type="button"
@@ -444,12 +521,32 @@ export default function HomePage() {
             )}
           </div>
 
-          {displayedProducts.length === 0 && (
+          {productsLoading && (
             <p className="search-result" role="status">
-              No products match that search. Try another search or clear your
-              search to see the available products.
+              Loading Tailyro products...
             </p>
           )}
+
+          {!productsLoading && productsError && (
+            <p className="search-result" role="alert">
+              {productsError}
+            </p>
+          )}
+
+          {!productsLoading &&
+            !productsError &&
+            displayedProducts.length === 0 && (
+              <p className="search-result" role="status">
+                {catalogueProducts.length === 0
+                  ? 'No products are currently available. Please check back soon.'
+                  : 'No products match that search. Try another search or clear your search.'}
+                {query.trim() && (
+                  <button type="button" onClick={() => setQuery('')}>
+                    Clear search
+                  </button>
+                )}
+              </p>
+            )}
 
           {activePetFilter !== null && (
             <p className="search-result">

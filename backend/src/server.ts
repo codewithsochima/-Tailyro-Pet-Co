@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { prisma } from "./lib/prisma.js";
 import productRoutes from "./routes/product.routes.js";
+import orderRoutes from "./routes/order.routes.js";
 
 dotenv.config();
 
@@ -53,6 +54,9 @@ app.get("/api/health/database", async (_req, res) => {
 
 // Product routes
 app.use("/api/products", productRoutes);
+
+// Order routes
+app.use("/api/orders", orderRoutes);
 
 // Start server
 app.listen(PORT, () => {
