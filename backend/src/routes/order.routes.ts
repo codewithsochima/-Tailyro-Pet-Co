@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { optionalCustomer, requireCustomer } from "../lib/customerAuth.js";
+import { requireAdmin } from "../lib/adminAuth.js";
 import { prisma } from "../lib/prisma.js";
 
 const router = Router();
@@ -11,6 +12,179 @@ function isObject(value: unknown): value is Record<string, unknown> {
 function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
+
+
+// List orders for authenticated administrators.
+router.get("/admin", requireAdmin, async (req, res) => {
+  try {
+    const rawLimit = Number(req.query.limit ?? 25);
+    const rawPage = Number(req.query.page ?? 1);
+    const limit = Number.isInteger(rawLimit) ? Math.min(Math.max(rawLimit, 1), 100) : 25;
+    const page = Number.isInteger(rawPage) ? Math.max(rawPage, 1) : 1;
+    const status = typeof req.query.status === "string" ? req.query.status.trim().toUpperCase() : "";
+    const search = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 120) : "";
+    const validStatuses = [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "PROCESSING",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+    ];
+
+    if (status && !validStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "The requested order status is invalid.",
+      });
+    }
+
+    const where = {
+      ...(status ? { status: status as
+        | "PENDING"
+        | "APPROVED"
+        | "REJECTED"
+        | "PROCESSING"
+        | "SHIPPED"
+        | "DELIVERED"
+        | "CANCELLED" } : {}),
+      ...(search
+        ? {
+            OR: [
+              { orderNumber: { contains: search, mode: "insensitive" as const } },
+              { customerName: { contains: search, mode: "insensitive" as const } },
+              { customerEmail: { contains: search, mode: "insensitive" as const } },
+              { customerPhone: { contains: search, mode: "insensitive" as const } },
+            ],
+          }
+        : {}),
+    };
+
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          orderNumber: true,
+          customerName: true,
+          customerEmail: true,
+          customerPhone: true,
+          country: true,
+          addressLine1: true,
+          addressLine2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          subtotal: true,
+          shippingCost: true,
+          total: true,
+          currency: true,
+          status: true,
+          paymentStatus: true,
+          createdAt: true,
+          updatedAt: true,
+          items: {
+            select: {
+              id: true,
+              productName: true,
+              productImage: true,
+              quantity: true,
+              unitPrice: true,
+              lineTotal: true,
+            },
+          },
+        },
+      }),
+      prisma.order.count({ where }),
+    ]);
+
+    return res.json({
+      success: true,
+      orders,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    console.error("Admin order list error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load store orders.",
+    });
+  }
+});
+
+// Return one order to an authenticated administrator.
+router.get("/admin/:orderId", requireAdmin, async (req, res) => {
+  try {
+    const orderId = req.params.orderId;
+
+    if (!orderId || orderId.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid order ID is required.",
+      });
+    }
+
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        orderNumber: true,
+        customerId: true,
+        customerName: true,
+        customerEmail: true,
+        customerPhone: true,
+        country: true,
+        addressLine1: true,
+        addressLine2: true,
+        city: true,
+        state: true,
+        postalCode: true,
+        subtotal: true,
+        shippingCost: true,
+        total: true,
+        currency: true,
+        status: true,
+        paymentStatus: true,
+        createdAt: true,
+        updatedAt: true,
+        items: {
+          select: {
+            id: true,
+            productName: true,
+            productImage: true,
+            quantity: true,
+            unitPrice: true,
+            lineTotal: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: "The requested order could not be found.",
+      });
+    }
+
+    return res.json({ success: true, order });
+  } catch (error) {
+    console.error("Admin order detail error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load this order.",
+    });
+  }
+});
 
 // Return only orders belonging to the authenticated customer.
 router.get("/mine", requireCustomer, async (_req, res) => {
