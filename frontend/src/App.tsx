@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import HomePage from './pages/HomePage';
 import DepartmentPage from './pages/DepartmentPage';
@@ -7,19 +6,85 @@ import ProductPage from './pages/ProductPage';
 import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminLoginPage from './pages/AdminLoginPage';
 
 import { CartProvider } from './context/CartContext';
 import {
   fetchProductBySlug,
   type StoreProduct,
 } from './services/productService';
+import {
+  fetchCurrentAdmin,
+  type AdminUser,
+} from './services/adminAuthService';
+
+function AdminRoute() {
+  const [admin, setAdmin] = useState<AdminUser | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function checkAdminSession() {
+      try {
+        const currentAdmin = await fetchCurrentAdmin();
+
+        if (!cancelled) {
+          setAdmin(currentAdmin);
+        }
+      } catch {
+        if (!cancelled) {
+          setAdmin(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setCheckingSession(false);
+        }
+      }
+    }
+
+    checkAdminSession();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleLoginSuccess = useCallback((signedInAdmin: AdminUser) => {
+    setAdmin(signedInAdmin);
+  }, []);
+
+  if (checkingSession) {
+    return (
+      <main
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          padding: 24,
+          background: '#f4f7fc',
+          color: '#092b62',
+          fontFamily: 'Inter, ui-sans-serif, system-ui, sans-serif',
+        }}
+      >
+        <p>Checking administrator session...</p>
+      </main>
+    );
+  }
+
+  if (!admin) {
+    return <AdminLoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
+
+  return <AdminDashboard />;
+}
 
 function AppContent() {
   const path = window.location.pathname
-    .replace(/\/+$/, '')
+    .replace(/\\/+$/, '')
     .toLowerCase();
 
-  const productMatch = path.match(/^\/product\/([^/]+)$/);
+  const productMatch = path.match(/^\\/product\\/([^/]+)$/);
 
   const productSlug = productMatch
     ? decodeURIComponent(productMatch[1])
@@ -74,7 +139,7 @@ function AppContent() {
   }, [productSlug]);
 
   if (path === '/admin') {
-    return <AdminDashboard />;
+    return <AdminRoute />;
   }
 
   if (path === '/checkout') {
