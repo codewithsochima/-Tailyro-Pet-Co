@@ -204,6 +204,7 @@ router.post("/", optionalCustomer, async (req, res) => {
 
       return {
         variantId: variant.id,
+        sourceProductId: variant.productId,
         productName: variant.product.name,
         productImage: variant.product.images[0]?.imageUrl ?? null,
         quantity: requestedItem.quantity,
