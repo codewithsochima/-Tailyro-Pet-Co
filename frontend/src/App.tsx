@@ -15,6 +15,7 @@ import {
 } from './services/productService';
 import {
   fetchCurrentAdmin,
+  logoutAdmin,
   type AdminUser,
 } from './services/adminAuthService';
 
@@ -54,6 +55,11 @@ function AdminRoute() {
     setAdmin(signedInAdmin);
   }, []);
 
+  const handleSignOut = useCallback(async () => {
+    await logoutAdmin();
+    setAdmin(null);
+  }, []);
+
   if (checkingSession) {
     return (
       <main
@@ -76,7 +82,7 @@ function AdminRoute() {
     return <AdminLoginPage onLoginSuccess={handleLoginSuccess} />;
   }
 
-  return <AdminDashboard />;
+  return <AdminDashboard admin={admin} onSignOut={handleSignOut} />;
 }
 
 function AppContent() {
