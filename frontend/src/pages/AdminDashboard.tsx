@@ -4,6 +4,7 @@ import type { AdminUser } from '../services/adminAuthService';
 import {
   fetchAdminOrder,
   fetchAdminOrders,
+  updateAdminOrderStatus,
   type AdminOrder,
   type AdminOrderPagination,
 } from '../services/adminOrderService';
@@ -474,6 +475,11 @@ const styles = `
   .admin-order-detail-items { border-top: 1px solid var(--admin-border); margin-top: 15px; padding-top: 12px; }
   .admin-order-detail-item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 11px; border-bottom: 1px solid var(--admin-border); }
   .admin-order-detail-total { display: flex; justify-content: space-between; font-weight: 750; padding-top: 13px; font-size: 13px; }
+  .admin-order-status-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+  .admin-order-status-controls .admin-select { min-width: 155px; }
+  .admin-order-status-message { color: var(--admin-muted); font-size: 11px; margin-top: 9px; }
+  .admin-order-status-message.error { color: #c03945; }
+
   @media (max-width: 600px) {
     .admin-order-detail-grid { grid-template-columns: 1fr; }
     .admin-pagination { align-items: flex-start; flex-direction: column; }
@@ -587,6 +593,9 @@ export default function AdminDashboard({
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [selectedOrderLoading, setSelectedOrderLoading] = useState(false);
   const [selectedOrderError, setSelectedOrderError] = useState('');
+  const [statusDraft, setStatusDraft] = useState('');
+  const [statusSaving, setStatusSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
 
   useEffect(() => {
     if (activeSection !== 'Orders') return;
@@ -630,12 +639,60 @@ export default function AdminDashboard({
     try {
       const order = await fetchAdminOrder(orderId);
       setSelectedOrder(order);
+      setStatusDraft(order.status);
+      setStatusMessage('');
     } catch (error) {
       setSelectedOrderError(
         error instanceof Error ? error.message : 'Unable to load this order.',
       );
     } finally {
       setSelectedOrderLoading(false);
+    }
+  }
+
+  function getNextOrderStatuses(status: string): string[] {
+    const transitions: Record<string, string[]> = {
+      PENDING: ['APPROVED', 'REJECTED', 'CANCELLED'],
+      APPROVED: ['PROCESSING', 'CANCELLED'],
+      PROCESSING: ['SHIPPED', 'CANCELLED'],
+      SHIPPED: ['DELIVERED'],
+      DELIVERED: [],
+      REJECTED: [],
+      CANCELLED: [],
+    };
+    return transitions[status] ?? [];
+  }
+
+  async function handleOrderStatusUpdate() {
+    if (!selectedOrder || statusSaving || statusDraft === selectedOrder.status) return;
+
+    const nextStatuses = getNextOrderStatuses(selectedOrder.status);
+    if (!nextStatuses.includes(statusDraft)) {
+      setStatusMessage('That status change is not available.');
+      return;
+    }
+
+    setStatusSaving(true);
+    setStatusMessage('');
+    setSelectedOrderError('');
+
+    try {
+      const updated = await updateAdminOrderStatus(selectedOrder.id, statusDraft);
+      setSelectedOrder({ ...selectedOrder, status: updated.status, updatedAt: updated.updatedAt });
+      const result = await fetchAdminOrders({
+        page: orderPage,
+        limit: 10,
+        status: orderStatus,
+        search,
+      });
+      setOrders(result.orders);
+      setOrderPagination(result.pagination);
+      setStatusMessage('Order status updated successfully.');
+    } catch (error) {
+      setStatusDraft(selectedOrder.status);
+      setStatusMessage(error instanceof Error ? error.message : 'Unable to update order status.');
+    } finally {
+      setStatusSaving(false);
     }
   }
 
@@ -1173,6 +1230,35 @@ export default function AdminDashboard({
                               </p>
                               <p>Payment: {selectedOrder.paymentStatus}</p>
                               <p>Placed: {formatOrderDate(selectedOrder.createdAt)}</p>
+                              <div className="admin-order-status-controls">
+                                <label className="admin-select-wrap">
+                                  <select
+                                    className="admin-select"
+                                    value={statusDraft}
+                                    onChange={(event) => setStatusDraft(event.target.value)}
+                                    disabled={statusSaving || getNextOrderStatuses(selectedOrder.status).length === 0}
+                                    aria-label="Choose next order status"
+                                  >
+                                    <option value={selectedOrder.status}>{selectedOrder.status}</option>
+                                    {getNextOrderStatuses(selectedOrder.status).map((status) => (
+                                      <option value={status} key={status}>{status}</option>
+                                    ))}
+                                  </select>
+                                  <ChevronDown size={13} />
+                                </label>
+                                <button
+                                  className="admin-button primary"
+                                  onClick={handleOrderStatusUpdate}
+                                  disabled={statusSaving || statusDraft === selectedOrder.status || !getNextOrderStatuses(selectedOrder.status).includes(statusDraft)}
+                                >
+                                  {statusSaving ? 'Saving...' : 'Update status'}
+                                </button>
+                              </div>
+                              {statusMessage && (
+                                <p className={`admin-order-status-message${statusMessage.includes('successfully') ? '' : ' error'}`} role="status">
+                                  {statusMessage}
+                                </p>
+                              )}
                             </div>
                             <div>
                               <h3>Order summary</h3>
