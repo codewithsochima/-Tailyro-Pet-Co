@@ -678,16 +678,23 @@ export default function AdminDashboard({
 
     try {
       const updated = await updateAdminOrderStatus(selectedOrder.id, statusDraft);
-      setSelectedOrder({ ...selectedOrder, status: updated.status, updatedAt: updated.updatedAt });
-      const result = await fetchAdminOrders({
-        page: orderPage,
-        limit: 10,
-        status: orderStatus,
-        search,
-      });
-      setOrders(result.orders);
-      setOrderPagination(result.pagination);
+      const refreshedOrder = { ...selectedOrder, status: updated.status, updatedAt: updated.updatedAt };
+      setSelectedOrder(refreshedOrder);
+      setStatusDraft(updated.status);
       setStatusMessage('Order status updated successfully.');
+
+      try {
+        const result = await fetchAdminOrders({
+          page: orderPage,
+          limit: 10,
+          status: orderStatus,
+          search,
+        });
+        setOrders(result.orders);
+        setOrderPagination(result.pagination);
+      } catch {
+        setOrdersError('The status was updated, but the order list could not refresh. Reload the Orders section.');
+      }
     } catch (error) {
       setStatusDraft(selectedOrder.status);
       setStatusMessage(error instanceof Error ? error.message : 'Unable to update order status.');
@@ -1230,6 +1237,7 @@ export default function AdminDashboard({
                               </p>
                               <p>Payment: {selectedOrder.paymentStatus}</p>
                               <p>Placed: {formatOrderDate(selectedOrder.createdAt)}</p>
+                              <p>Changing this status does not mark payment as paid or change stock.</p>
                               <div className="admin-order-status-controls">
                                 <label className="admin-select-wrap">
                                   <select
