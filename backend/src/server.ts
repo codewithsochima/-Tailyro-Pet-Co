@@ -1,18 +1,41 @@
-
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { prisma } from "./lib/prisma.js";
 import productRoutes from "./routes/product.routes.js";
 import orderRoutes from "./routes/order.routes.js";
+import adminAuthRoutes from "./routes/adminAuth.routes.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = (
+  process.env.FRONTEND_URL || "http://localhost:5173"
+)
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Requests without an Origin header are server-to-server or local tools.
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+        return;
+      }
+
+      callback(new Error("This origin is not allowed by the API."));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type"],
+  })
+);
+
+app.use(express.json({ limit: "1mb" }));
 
 // Welcome route
 app.get("/", (_req, res) => {
@@ -52,11 +75,14 @@ app.get("/api/health/database", async (_req, res) => {
   }
 });
 
-// Product routes
+// Public product catalogue
 app.use("/api/products", productRoutes);
 
-// Order routes
+// Customer order creation
 app.use("/api/orders", orderRoutes);
+
+// Administrator authentication and session endpoints
+app.use("/api/admin/auth", adminAuthRoutes);
 
 // Start server
 app.listen(PORT, () => {
