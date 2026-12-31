@@ -30,7 +30,6 @@ export default function Header({
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [customerNotice, setCustomerNotice] = useState(false);
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -47,14 +46,12 @@ export default function Header({
   };
 
   const openAccountChooser = () => {
-    setCustomerNotice(false);
     setAccountOpen(true);
     setMenuOpen(false);
   };
 
   const closeAccountChooser = () => {
     setAccountOpen(false);
-    setCustomerNotice(false);
   };
 
   useEffect(() => {
@@ -239,26 +236,18 @@ export default function Header({
               <ArrowRight size={19} />
             </a>
 
-            <button
+            <a
               className="account-choice customer-choice"
-              type="button"
-              onClick={() => setCustomerNotice(true)}
+              href="/customer"
+              onClick={closeAccountChooser}
             >
               <span className="account-choice-icon"><UserRound size={22} /></span>
               <span className="account-choice-copy">
                 <strong>Customer sign in</strong>
-                <small>Customer accounts and Google sign-in.</small>
+                <small>Sign in or create an account with email or Google.</small>
               </span>
               <ArrowRight size={19} />
-            </button>
-
-            {customerNotice && (
-              <p className="customer-account-notice" role="status">
-                Customer sign-in is the next planned phase. Google sign-in
-                will be connected when customer authentication is implemented.
-                You can continue browsing and shopping in the meantime.
-              </p>
-            )}
+            </a>
 
             <p className="account-modal-footer">
               Need help? Contact the Tailyro team.
@@ -386,16 +375,6 @@ export default function Header({
         .account-choice-copy strong { font-size: 13px; }
         .account-choice-copy small { color: #718096; font-size: 11px; }
         .account-choice > svg { color: #8291a7; }
-        .customer-account-notice {
-          margin: 13px 0 0;
-          padding: 12px;
-          border: 1px solid #d7e5ff;
-          border-radius: 8px;
-          background: #f2f7ff;
-          color: #31527e;
-          font-size: 12px;
-          line-height: 1.55;
-        }
         .account-modal-footer {
           margin: 21px 0 0;
           color: #8792a2;
