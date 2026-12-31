@@ -1,5 +1,6 @@
 
 import { useMemo, useState } from 'react';
+import type { AdminUser } from '../services/adminAuthService';
 import {
   Activity,
   ArrowDownRight,
@@ -511,7 +512,15 @@ function EmptyState({
   );
 }
 
-export default function AdminDashboard() {
+type AdminDashboardProps = {
+  admin: AdminUser;
+  onSignOut: () => Promise<void>;
+};
+
+export default function AdminDashboard({
+  admin,
+  onSignOut,
+}: AdminDashboardProps) {
   const [activeSection, setActiveSection] = useState<Section>('Overview');
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -548,10 +557,26 @@ export default function AdminDashboard() {
     setSearch('');
   }
 
-  function handleSignOut() {
-    window.alert(
-      'Administrator sign-out will be enabled after secure authentication is connected.',
-    );
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+
+  async function handleSignOut() {
+    if (signingOut) return;
+
+    setSigningOut(true);
+    setSignOutError('');
+
+    try {
+      await onSignOut();
+    } catch (error) {
+      setSignOutError(
+        error instanceof Error
+          ? error.message
+          : 'Unable to sign out. Please try again.',
+      );
+    } finally {
+      setSigningOut(false);
+    }
   }
 
   function handleAddProduct() {
@@ -624,17 +649,26 @@ export default function AdminDashboard() {
           <button
             className="admin-nav-item"
             onClick={handleSignOut}
+            disabled={signingOut}
             title={collapsed ? 'Sign out' : undefined}
           >
             <LogOut size={17} />
-            <span>Sign out</span>
+            <span>{signingOut ? 'Signing out...' : 'Sign out'}</span>
           </button>
 
+          {signOutError && (
+            <p role="alert" style={{ color: '#ffd2d2', fontSize: 11, padding: '8px 9px' }}>
+              {signOutError}
+            </p>
+          )}
+
           <div className="admin-profile">
-            <div className="admin-avatar">A</div>
+            <div className="admin-avatar">
+              {admin.fullName.trim().charAt(0).toUpperCase() || 'A'}
+            </div>
             <div className="admin-brand-copy">
-              <div className="admin-profile-name">Store Administrator</div>
-              <div className="admin-profile-role">Admin workspace</div>
+              <div className="admin-profile-name">{admin.fullName}</div>
+              <div className="admin-profile-role">{admin.role === 'SUPER_ADMIN' ? 'Super administrator' : 'Administrator'}</div>
             </div>
           </div>
         </div>
