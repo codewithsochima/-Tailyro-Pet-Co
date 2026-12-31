@@ -7,6 +7,7 @@ import CartPage from './pages/CartPage';
 import CheckoutPage from './pages/CheckoutPage';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminLoginPage from './pages/AdminLoginPage';
+import CustomerAuthPage from './pages/CustomerAuthPage';
 
 import { CartProvider } from './context/CartContext';
 import {
@@ -146,6 +147,10 @@ function AppContent() {
 
   if (path === '/admin') {
     return <AdminRoute />;
+  }
+
+  if (path === '/customer') {
+    return <CustomerAuthPage />;
   }
 
   if (path === '/checkout') {
