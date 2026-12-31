@@ -11,18 +11,7 @@ import Header from '../components/home/Header';
 import Photo from '../components/home/Photo';
 import { money, type Pet } from '../data/home';
 import { useCart } from '../context/CartContext';
-
-const API_BASE_URL = (
-  import.meta.env.VITE_API_URL || 'http://localhost:5000'
-).replace(/\/+$/, '');
-
-interface OrderResponse {
-  message?: string;
-  order?: {
-    orderNumber?: string;
-  };
-  orderNumber?: string;
-}
+import { createOrder } from '../services/orderService';
 
 export default function CheckoutPage() {
   const { items, cartCount, subtotal, clearCart } = useCart();
@@ -96,26 +85,8 @@ export default function CheckoutPage() {
         })),
       };
 
-      const response = await fetch(`${API_BASE_URL}/api/orders`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(orderPayload),
-      });
-
-      const data: OrderResponse = await response
-        .json()
-        .catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || 'Unable to create your order. Please try again.'
-        );
-      }
-
-      const createdOrderNumber =
-        data.order?.orderNumber || data.orderNumber || '';
+      const createdOrder = await createOrder(orderPayload);
+      const createdOrderNumber = createdOrder.orderNumber || '';
 
       setOrderNumber(createdOrderNumber);
       clearCart();
