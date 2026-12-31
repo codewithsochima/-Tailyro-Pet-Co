@@ -1279,6 +1279,24 @@ export default function AdminDashboard({
                               </div>
                             ))}
                           </div>
+                          <div className="admin-order-detail-items">
+                            <h3>Status history</h3>
+                            {selectedOrder.statusHistory?.length ? (
+                              selectedOrder.statusHistory.map((entry) => (
+                                <div className="admin-order-detail-item" key={entry.id}>
+                                  <div>
+                                    <strong>{entry.fromStatus} → {entry.toStatus}</strong>
+                                    <div style={{ color: 'var(--admin-muted)', marginTop: 4 }}>
+                                      By {entry.admin.fullName} · {formatOrderDate(entry.createdAt)}
+                                    </div>
+                                    {entry.note && <div style={{ color: 'var(--admin-muted)', marginTop: 4 }}>{entry.note}</div>}
+                                  </div>
+                                </div>
+                              ))
+                            ) : (
+                              <p>No status changes have been recorded yet.</p>
+                            )}
+                          </div>
                         </>
                       ) : null}
                     </section>
