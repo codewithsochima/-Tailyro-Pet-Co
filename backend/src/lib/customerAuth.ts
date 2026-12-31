@@ -217,7 +217,25 @@ async function loadCustomerFromRequest(req: Parameters<RequestHandler>[0]) {
 
 export const optionalCustomer: RequestHandler = async (req, res, next) => {
   try {
-    res.locals.customer = await loadCustomerFromRequest(req);
+    const token = readCookie(req.headers.cookie, CUSTOMER_SESSION_COOKIE);
+
+    if (!token) {
+      res.locals.customer = null;
+      next();
+      return;
+    }
+
+    const customer = await loadCustomerFromRequest(req);
+
+    if (!customer) {
+      res.status(401).json({
+        success: false,
+        message: "Your customer session is invalid or has expired. Please sign in again.",
+      });
+      return;
+    }
+
+    res.locals.customer = customer;
     next();
   } catch (error) {
     next(error);
