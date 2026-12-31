@@ -119,3 +119,34 @@ export async function fetchAdminOrder(orderId: string): Promise<AdminOrder> {
 
   return result.order;
 }
+
+export async function updateAdminOrderStatus(
+  orderId: string,
+  status: string,
+  note?: string,
+): Promise<{ id: string; orderNumber: string; status: string; paymentStatus: string; updatedAt: string }> {
+  const response = await fetch(
+    API_BASE_URL + "/api/orders/admin/" + encodeURIComponent(orderId) + "/status",
+    {
+      method: "PATCH",
+      credentials: "include",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status, ...(note?.trim() ? { note: note.trim() } : {}) }),
+    },
+  );
+
+  const result = await readResponse<{
+    success?: boolean;
+    message?: string;
+    order?: { id: string; orderNumber: string; status: string; paymentStatus: string; updatedAt: string };
+  }>(response);
+
+  if (!result.order) {
+    throw new Error("The server did not return the updated order.");
+  }
+
+  return result.order;
+}
