@@ -124,7 +124,8 @@ router.get("/admin", requireAdmin, async (req, res) => {
 // Return one order to an authenticated administrator.
 router.get("/admin/:orderId", requireAdmin, async (req, res) => {
   try {
-    const orderId = req.params.orderId;
+    const orderIdParam = req.params.orderId;
+    const orderId = Array.isArray(orderIdParam) ? orderIdParam[0] : orderIdParam;
 
     if (!orderId || orderId.length > 100) {
       return res.status(400).json({
