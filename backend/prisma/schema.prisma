@@ -44,7 +44,6 @@ model Customer {
   addresses Address[]
   pets      PetProfile[]
   orders    Order[]
-  orderStatusChanges OrderStatusHistory[]
 }
 
 model Address {
@@ -242,6 +241,7 @@ model AdminUser {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  orderStatusChanges OrderStatusHistory[]
 
   @@index([isActive])
 }
