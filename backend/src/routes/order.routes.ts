@@ -187,6 +187,135 @@ router.get("/admin/:orderId", requireAdmin, async (req, res) => {
   }
 });
 
+// Update an order's fulfilment status and record who made the change.
+router.patch("/admin/:orderId/status", requireAdmin, async (req, res) => {
+  try {
+    const orderIdParam = req.params.orderId;
+    const orderId = Array.isArray(orderIdParam) ? orderIdParam[0] : orderIdParam;
+    const admin = res.locals.adminUser as { id: string } | undefined;
+
+    if (!orderId || orderId.length > 100 || !admin?.id || !isObject(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid order information is required.",
+      });
+    }
+
+    const requestedStatus = req.body.status;
+    const allowedStatuses = [
+      "PENDING",
+      "APPROVED",
+      "REJECTED",
+      "PROCESSING",
+      "SHIPPED",
+      "DELIVERED",
+      "CANCELLED",
+    ];
+
+    if (typeof requestedStatus !== "string" || !allowedStatuses.includes(requestedStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "The requested order status is invalid.",
+      });
+    }
+
+    const note = req.body.note;
+    if (note !== undefined && (typeof note !== "string" || note.trim().length > 500)) {
+      return res.status(400).json({
+        success: false,
+        message: "The status note must be 500 characters or fewer.",
+      });
+    }
+
+    const transitions: Record<string, string[]> = {
+      PENDING: ["APPROVED", "REJECTED", "CANCELLED"],
+      APPROVED: ["PROCESSING", "CANCELLED"],
+      PROCESSING: ["SHIPPED", "CANCELLED"],
+      SHIPPED: ["DELIVERED"],
+      DELIVERED: [],
+      REJECTED: [],
+      CANCELLED: [],
+    };
+
+    const updatedOrder = await prisma.$transaction(async (transaction) => {
+      const existing = await transaction.order.findUnique({
+        where: { id: orderId },
+        select: { id: true, status: true },
+      });
+
+      if (!existing) return null;
+
+      if (!transitions[existing.status]?.includes(requestedStatus)) {
+        throw new Error("INVALID_STATUS_TRANSITION");
+      }
+
+      const nextStatus = requestedStatus as typeof existing.status;
+      const updateResult = await transaction.order.updateMany({
+        where: { id: orderId, status: existing.status },
+        data: { status: nextStatus },
+      });
+
+      if (updateResult.count !== 1) {
+        throw new Error("ORDER_STATUS_CONFLICT");
+      }
+
+      await transaction.orderStatusHistory.create({
+        data: {
+          orderId,
+          adminId: admin.id,
+          fromStatus: existing.status,
+          toStatus: nextStatus,
+          note: typeof note === "string" && note.trim() ? note.trim() : null,
+        },
+      });
+
+      return transaction.order.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true,
+          orderNumber: true,
+          status: true,
+          paymentStatus: true,
+          updatedAt: true,
+        },
+      });
+    });
+
+    if (!updatedOrder) {
+      return res.status(404).json({
+        success: false,
+        message: "The requested order could not be found.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: "Order status updated successfully.",
+      order: updatedOrder,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "INVALID_STATUS_TRANSITION") {
+      return res.status(409).json({
+        success: false,
+        message: "That status change is not allowed for this order.",
+      });
+    }
+
+    if (error instanceof Error && error.message === "ORDER_STATUS_CONFLICT") {
+      return res.status(409).json({
+        success: false,
+        message: "This order was updated elsewhere. Refresh and try again.",
+      });
+    }
+
+    console.error("Admin order status update error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update this order.",
+    });
+  }
+});
+
 // Return only orders belonging to the authenticated customer.
 router.get("/mine", requireCustomer, async (_req, res) => {
   try {
