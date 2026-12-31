@@ -1,5 +1,5 @@
-
 import { Router } from "express";
+import { optionalCustomer, requireCustomer } from "../lib/customerAuth.js";
 import { prisma } from "../lib/prisma.js";
 
 const router = Router();
@@ -12,8 +12,55 @@ function isText(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-// Create a customer order
-router.post("/", async (req, res) => {
+// Return only orders belonging to the authenticated customer.
+router.get("/mine", requireCustomer, async (_req, res) => {
+  try {
+    const customerId = res.locals.customer.id as string;
+    const orders = await prisma.order.findMany({
+      where: { customerId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+      select: {
+        id: true,
+        orderNumber: true,
+        customerName: true,
+        customerEmail: true,
+        subtotal: true,
+        shippingCost: true,
+        total: true,
+        currency: true,
+        status: true,
+        paymentStatus: true,
+        createdAt: true,
+        updatedAt: true,
+        items: {
+          select: {
+            id: true,
+            productName: true,
+            productImage: true,
+            quantity: true,
+            unitPrice: true,
+            lineTotal: true,
+          },
+        },
+      },
+    });
+
+    return res.json({
+      success: true,
+      orders,
+    });
+  } catch (error) {
+    console.error("Fetch customer orders error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load your orders.",
+    });
+  }
+});
+
+// Create an order for a signed-in customer or a guest.
+router.post("/", optionalCustomer, async (req, res) => {
   try {
     const body: unknown = req.body;
 
@@ -100,14 +147,23 @@ router.post("/", async (req, res) => {
       });
     }
 
-    // Retrieve prices and product information from the database.
+    const customer = res.locals.customer as
+      | { id: string; email: string; firstName: string; lastName: string }
+      | null
+      | undefined;
+
+    if (customer && customer.email.toLowerCase() !== email) {
+      return res.status(400).json({
+        success: false,
+        message: "Use the email address associated with your signed-in account.",
+      });
+    }
+
     const variants = await prisma.productVariant.findMany({
       where: {
         id: { in: variantIds },
         isActive: true,
-        product: {
-          isActive: true,
-        },
+        product: { isActive: true },
       },
       include: {
         product: {
@@ -132,8 +188,6 @@ router.post("/", async (req, res) => {
       variants.map((variant) => [variant.id, variant])
     );
 
-    let subtotalCents = 0;
-
     const orderItems = requestedItems.map((requestedItem) => {
       const variant = variantMap.get(requestedItem.variantId);
 
@@ -141,23 +195,11 @@ router.post("/", async (req, res) => {
         throw new Error("An order product could not be found.");
       }
 
-      if (variant.stockQuantity < requestedItem.quantity) {
-        throw new Error(
-          `Insufficient stock for ${variant.product.name}.`
-        );
-      }
-
-      const unitPriceCents = Math.round(
-        Number(variant.price) * 100
-      );
-
-      const lineTotalCents =
-        unitPriceCents * requestedItem.quantity;
-
-      subtotalCents += lineTotalCents;
+      const unitPriceCents = Math.round(Number(variant.price) * 100);
+      const lineTotalCents = unitPriceCents * requestedItem.quantity;
 
       return {
-        sourceProductId: variant.productId,
+        variantId: variant.id,
         productName: variant.product.name,
         productImage: variant.product.images[0]?.imageUrl ?? null,
         quantity: requestedItem.quantity,
@@ -168,38 +210,57 @@ router.post("/", async (req, res) => {
       };
     });
 
+    const subtotalCents = orderItems.reduce(
+      (sum, item) => sum + Math.round(item.lineTotal * 100),
+      0
+    );
     const subtotal = Number((subtotalCents / 100).toFixed(2));
-
-    // Shipping is not calculated yet.
     const shippingCost = 0;
     const total = subtotal;
 
-    const order = await prisma.order.create({
-      data: {
-        customerName: customerName.trim(),
-        customerEmail: email,
-        customerPhone: customerPhone.trim(),
-        country: country.trim(),
-        addressLine1: addressLine1.trim(),
-        addressLine2: isText(addressLine2)
-          ? addressLine2.trim()
-          : null,
-        city: city.trim(),
-        state: state.trim(),
-        postalCode: postalCode.trim(),
-        currency: "USD",
-        subtotal,
-        shippingCost,
-        total,
-        status: "PENDING",
-        paymentStatus: "PENDING",
-        items: {
-          create: orderItems,
+    const order = await prisma.$transaction(async (tx) => {
+      for (const item of orderItems) {
+        const stockUpdate = await tx.productVariant.updateMany({
+          where: {
+            id: item.variantId,
+            isActive: true,
+            stockQuantity: { gte: item.quantity },
+            product: { isActive: true },
+          },
+          data: {
+            stockQuantity: { decrement: item.quantity },
+          },
+        });
+
+        if (stockUpdate.count !== 1) {
+          throw new Error(`Insufficient stock for ${item.productName}.`);
+        }
+      }
+
+      return tx.order.create({
+        data: {
+          ...(customer ? { customerId: customer.id } : {}),
+          customerName: customerName.trim(),
+          customerEmail: email,
+          customerPhone: customerPhone.trim(),
+          country: country.trim(),
+          addressLine1: addressLine1.trim(),
+          addressLine2: isText(addressLine2) ? addressLine2.trim() : null,
+          city: city.trim(),
+          state: state.trim(),
+          postalCode: postalCode.trim(),
+          currency: "USD",
+          subtotal,
+          shippingCost,
+          total,
+          status: "PENDING",
+          paymentStatus: "PENDING",
+          items: {
+            create: orderItems.map(({ variantId: _variantId, ...item }) => item),
+          },
         },
-      },
-      include: {
-        items: true,
-      },
+        include: { items: true },
+      });
     });
 
     return res.status(201).json({
@@ -209,7 +270,6 @@ router.post("/", async (req, res) => {
     });
   } catch (error) {
     console.error("Create order error:", error);
-
     const message =
       error instanceof Error ? error.message : "Unable to create order.";
 
@@ -217,10 +277,7 @@ router.post("/", async (req, res) => {
       message.startsWith("Insufficient stock") ||
       message === "An order product could not be found."
     ) {
-      return res.status(400).json({
-        success: false,
-        message,
-      });
+      return res.status(409).json({ success: false, message });
     }
 
     return res.status(500).json({
