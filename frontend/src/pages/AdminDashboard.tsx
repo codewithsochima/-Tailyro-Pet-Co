@@ -1,6 +1,12 @@
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AdminUser } from '../services/adminAuthService';
+import {
+  fetchAdminOrder,
+  fetchAdminOrders,
+  type AdminOrder,
+  type AdminOrderPagination,
+} from '../services/adminOrderService';
 import {
   Activity,
   ArrowDownRight,
@@ -427,6 +433,52 @@ const styles = `
   .admin-table td { padding: 16px 20px; border-bottom: 1px solid var(--admin-border); font-size: 12px; }
   .admin-empty { padding: 42px 20px; text-align: center; color: var(--admin-muted); }
   .admin-empty-icon { margin: 0 auto 12px; height: 42px; width: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--admin-bg); color: var(--admin-accent); }
+  .admin-orders-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 16px 20px;
+    border-top: 1px solid var(--admin-border);
+  }
+  .admin-orders-toolbar .admin-select { min-width: 150px; }
+  .admin-order-number { color: var(--admin-accent); font-weight: 700; }
+  .admin-order-customer strong { display: block; font-size: 12px; }
+  .admin-order-customer span { display: block; color: var(--admin-muted); font-size: 10px; margin-top: 4px; }
+  .admin-order-status {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    padding: 5px 9px;
+    background: var(--admin-accent-soft);
+    color: var(--admin-accent);
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .admin-order-status[data-status="DELIVERED"] { background: #e7f7ef; color: #147a4b; }
+  .admin-order-status[data-status="CANCELLED"],
+  .admin-order-status[data-status="REJECTED"] { background: #fdebed; color: #b42332; }
+  .admin-order-status[data-status="PENDING"] { background: #fff4d6; color: #916300; }
+  .admin-order-action { color: var(--admin-accent); border: 0; background: transparent; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .admin-order-action:hover { text-decoration: underline; }
+  .admin-orders-message { padding: 28px 20px; color: var(--admin-muted); text-align: center; font-size: 12px; }
+  .admin-orders-message.error { color: #c03945; }
+  .admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--admin-border); color: var(--admin-muted); font-size: 11px; }
+  .admin-pagination-controls { display: flex; gap: 7px; }
+  .admin-pagination .admin-button { padding: 7px 10px; }
+  .admin-order-detail { margin-top: 18px; }
+  .admin-order-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 17px; }
+  .admin-order-detail h3 { font-size: 12px; margin: 0 0 9px; }
+  .admin-order-detail p { color: var(--admin-muted); font-size: 11px; line-height: 1.7; margin: 3px 0; overflow-wrap: anywhere; }
+  .admin-order-detail-items { border-top: 1px solid var(--admin-border); margin-top: 15px; padding-top: 12px; }
+  .admin-order-detail-item { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 11px; border-bottom: 1px solid var(--admin-border); }
+  .admin-order-detail-total { display: flex; justify-content: space-between; font-weight: 750; padding-top: 13px; font-size: 13px; }
+  @media (max-width: 600px) {
+    .admin-order-detail-grid { grid-template-columns: 1fr; }
+    .admin-pagination { align-items: flex-start; flex-direction: column; }
+  }
+
   .admin-empty strong { display: block; color: var(--admin-text); font-size: 13px; margin-bottom: 6px; }
   .admin-empty p { margin: 0; font-size: 11px; }
   .admin-status-note {
@@ -526,6 +578,90 @@ export default function AdminDashboard({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [search, setSearch] = useState('');
+  const [orderStatus, setOrderStatus] = useState('');
+  const [orderPage, setOrderPage] = useState(1);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [orderPagination, setOrderPagination] = useState<AdminOrderPagination | null>(null);
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
+  const [selectedOrderLoading, setSelectedOrderLoading] = useState(false);
+  const [selectedOrderError, setSelectedOrderError] = useState('');
+
+  useEffect(() => {
+    if (activeSection !== 'Orders') return;
+
+    let cancelled = false;
+    const timeout = window.setTimeout(async () => {
+      setOrdersLoading(true);
+      setOrdersError('');
+      try {
+        const result = await fetchAdminOrders({
+          page: orderPage,
+          limit: 10,
+          status: orderStatus,
+          search,
+        });
+        if (!cancelled) {
+          setOrders(result.orders);
+          setOrderPagination(result.pagination);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setOrdersError(
+            error instanceof Error ? error.message : 'Unable to load orders.',
+          );
+        }
+      } finally {
+        if (!cancelled) setOrdersLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [activeSection, orderPage, orderStatus, search]);
+
+  async function openOrder(orderId: string) {
+    setSelectedOrder(null);
+    setSelectedOrderError('');
+    setSelectedOrderLoading(true);
+    try {
+      const order = await fetchAdminOrder(orderId);
+      setSelectedOrder(order);
+    } catch (error) {
+      setSelectedOrderError(
+        error instanceof Error ? error.message : 'Unable to load this order.',
+      );
+    } finally {
+      setSelectedOrderLoading(false);
+    }
+  }
+
+  function formatOrderMoney(value: string | number, currency: string) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return String(value);
+    try {
+      return new Intl.NumberFormat(undefined, {
+        style: 'currency',
+        currency: currency || 'USD',
+      }).format(amount);
+    } catch {
+      return amount.toFixed(2) + ' ' + (currency || 'USD');
+    }
+  }
+
+  function formatOrderDate(value: string) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? 'Date unavailable'
+      : date.toLocaleDateString(undefined, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        });
+  }
 
   const activeIcon = useMemo(() => {
     return navigation
@@ -582,12 +718,6 @@ export default function AdminDashboard({
   function handleAddProduct() {
     window.alert(
       'Product management will be enabled when the secure product administration API is connected.',
-    );
-  }
-
-  function handleOrderFilters() {
-    window.alert(
-      'Order filters will be available when the orders management API is connected.',
     );
   }
 
@@ -853,9 +983,15 @@ export default function AdminDashboard({
                     Add product
                   </button>
                 ) : activeSection === 'Orders' ? (
-                  <button className="admin-button" onClick={handleOrderFilters}>
+                  <button
+                    className="admin-button"
+                    onClick={() => {
+                      setOrderPage(1);
+                      setSelectedOrder(null);
+                    }}
+                  >
                     <SlidersHorizontal size={15} />
-                    Filters
+                    Refresh orders
                   </button>
                 ) : (
                   <button className="admin-button">
@@ -865,25 +1001,216 @@ export default function AdminDashboard({
                 )}
               </div>
 
-              <section className="admin-card admin-section-empty">
-                <div>
-                  <div className="admin-empty-icon"><ActiveIcon size={23} /></div>
-                  <h2>{activeSection} workspace</h2>
-                  <p>
-                    This section is part of the Tailyro admin dashboard.
-                    Its data, controls and actions will be connected to the
-                    backend as we build each module.
-                  </p>
-                  {activeSection === 'Orders' && (
-                    <button
-                      className="admin-button primary"
-                      onClick={() => selectSection('Overview')}
-                    >
-                      Return to overview
-                    </button>
+              {activeSection === 'Orders' ? (
+                <>
+                  <section className="admin-card admin-table-card">
+                    <div className="admin-table-head">
+                      <div>
+                        <h2>All orders</h2>
+                        <p>
+                          {orderPagination
+                            ? orderPagination.total + ' order' + (orderPagination.total === 1 ? '' : 's') + ' found'
+                            : 'Customer orders from the store'}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="admin-orders-toolbar">
+                      <label className="admin-select-wrap">
+                        <select
+                          className="admin-select"
+                          value={orderStatus}
+                          onChange={(event) => {
+                            setOrderStatus(event.target.value);
+                            setOrderPage(1);
+                            setSelectedOrder(null);
+                          }}
+                          aria-label="Filter orders by status"
+                        >
+                          <option value="">All statuses</option>
+                          <option value="PENDING">Pending</option>
+                          <option value="APPROVED">Approved</option>
+                          <option value="REJECTED">Rejected</option>
+                          <option value="PROCESSING">Processing</option>
+                          <option value="SHIPPED">Shipped</option>
+                          <option value="DELIVERED">Delivered</option>
+                          <option value="CANCELLED">Cancelled</option>
+                        </select>
+                        <ChevronDown size={13} />
+                      </label>
+                      <span style={{ color: 'var(--admin-muted)', fontSize: 11 }}>
+                        Search by order number, customer name, email or phone using the search bar above.
+                      </span>
+                    </div>
+
+                    {ordersLoading ? (
+                      <div className="admin-orders-message">Loading orders...</div>
+                    ) : ordersError ? (
+                      <div className="admin-orders-message error" role="alert">{ordersError}</div>
+                    ) : orders.length === 0 ? (
+                      <EmptyState
+                        icon={ShoppingBag}
+                        title="No orders found"
+                        description="Orders matching these search and status filters will appear here."
+                      />
+                    ) : (
+                      <div className="admin-table-wrap">
+                        <table className="admin-table">
+                          <thead>
+                            <tr>
+                              <th>Order</th>
+                              <th>Customer</th>
+                              <th>Date</th>
+                              <th>Total</th>
+                              <th>Payment</th>
+                              <th>Status</th>
+                              <th> </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {orders.map((order) => (
+                              <tr key={order.id}>
+                                <td><span className="admin-order-number">{order.orderNumber}</span></td>
+                                <td className="admin-order-customer">
+                                  <strong>{order.customerName}</strong>
+                                  <span>{order.customerEmail}</span>
+                                </td>
+                                <td>{formatOrderDate(order.createdAt)}</td>
+                                <td>{formatOrderMoney(order.total, order.currency)}</td>
+                                <td>{order.paymentStatus}</td>
+                                <td>
+                                  <span className="admin-order-status" data-status={order.status}>
+                                    {order.status}
+                                  </span>
+                                </td>
+                                <td>
+                                  <button className="admin-order-action" onClick={() => openOrder(order.id)}>
+                                    View
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {orderPagination && (
+                      <div className="admin-pagination">
+                        <span>
+                          Page {orderPagination.page} of {Math.max(orderPagination.totalPages, 1)}
+                          {' · '}{orderPagination.total} total
+                        </span>
+                        <div className="admin-pagination-controls">
+                          <button
+                            className="admin-button"
+                            disabled={orderPage <= 1 || ordersLoading}
+                            onClick={() => setOrderPage((page) => Math.max(1, page - 1))}
+                          >
+                            <ChevronLeft size={14} /> Previous
+                          </button>
+                          <button
+                            className="admin-button"
+                            disabled={orderPage >= orderPagination.totalPages || ordersLoading}
+                            onClick={() => setOrderPage((page) => page + 1)}
+                          >
+                            Next <ChevronRight size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  {(selectedOrderLoading || selectedOrderError || selectedOrder) && (
+                    <section className="admin-card admin-order-detail">
+                      <div className="admin-card-heading">
+                        <div>
+                          <h2>Order details</h2>
+                          <p>
+                            {selectedOrder
+                              ? selectedOrder.orderNumber
+                              : 'Loading selected order'}
+                          </p>
+                        </div>
+                        <button
+                          className="admin-button"
+                          onClick={() => {
+                            setSelectedOrder(null);
+                            setSelectedOrderError('');
+                          }}
+                        >
+                          Close
+                        </button>
+                      </div>
+                      {selectedOrderLoading ? (
+                        <div className="admin-orders-message">Loading order details...</div>
+                      ) : selectedOrderError ? (
+                        <div className="admin-orders-message error" role="alert">{selectedOrderError}</div>
+                      ) : selectedOrder ? (
+                        <>
+                          <div className="admin-order-detail-grid">
+                            <div>
+                              <h3>Customer</h3>
+                              <p>{selectedOrder.customerName}</p>
+                              <p>{selectedOrder.customerEmail}</p>
+                              <p>{selectedOrder.customerPhone}</p>
+                            </div>
+                            <div>
+                              <h3>Delivery address</h3>
+                              <p>{selectedOrder.addressLine1}</p>
+                              {selectedOrder.addressLine2 && <p>{selectedOrder.addressLine2}</p>}
+                              <p>
+                                {[selectedOrder.city, selectedOrder.state, selectedOrder.postalCode]
+                                  .filter(Boolean).join(', ')}
+                              </p>
+                              <p>{selectedOrder.country}</p>
+                            </div>
+                            <div>
+                              <h3>Order status</h3>
+                              <p>
+                                <span className="admin-order-status" data-status={selectedOrder.status}>
+                                  {selectedOrder.status}
+                                </span>
+                              </p>
+                              <p>Payment: {selectedOrder.paymentStatus}</p>
+                              <p>Placed: {formatOrderDate(selectedOrder.createdAt)}</p>
+                            </div>
+                            <div>
+                              <h3>Order summary</h3>
+                              <p>Subtotal: {formatOrderMoney(selectedOrder.subtotal, selectedOrder.currency)}</p>
+                              <p>Shipping: {formatOrderMoney(selectedOrder.shippingCost, selectedOrder.currency)}</p>
+                              <div className="admin-order-detail-total">
+                                <span>Total</span>
+                                <span>{formatOrderMoney(selectedOrder.total, selectedOrder.currency)}</span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="admin-order-detail-items">
+                            <h3>Items</h3>
+                            {selectedOrder.items.map((item) => (
+                              <div className="admin-order-detail-item" key={item.id}>
+                                <span>{item.productName} × {item.quantity}</span>
+                                <strong>{formatOrderMoney(item.lineTotal, selectedOrder.currency)}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ) : null}
+                    </section>
                   )}
-                </div>
-              </section>
+                </>
+              ) : (
+                <section className="admin-card admin-section-empty">
+                  <div>
+                    <div className="admin-empty-icon"><ActiveIcon size={23} /></div>
+                    <h2>{activeSection} workspace</h2>
+                    <p>
+                      This section is part of the Tailyro admin dashboard.
+                      Its data, controls and actions will be connected to the
+                      backend as we build each module.
+                    </p>
+                  </div>
+                </section>
+              )}
             </>
           )}
 
