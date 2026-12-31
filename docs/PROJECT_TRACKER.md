@@ -38,14 +38,30 @@ This file is the persistent checklist for completed work, the current stopping p
 - Protected admin order list and individual order detail endpoints.
 - Admin dashboard list supports search, status filter, pagination, and viewing order details.
 - User tested in browser: all three existing orders appeared; opening each showed the submitted customer details, address, and order information.
-- All three currently display `PENDING`. This is expected with the current checkout implementation: order creation sets PENDING. Payment processing and admin status updates have not yet been implemented.
+- All three initially displayed `PENDING`. This is expected with the current checkout implementation: order creation sets PENDING. Payment processing is not implemented.
 - Frontend and backend builds were confirmed passing after their respective integrations.
+
+### Readable order numbers
+- Added daily sequential order numbers in format `TLY-YYYYMMDD-0001`; internal database IDs remain unchanged.
+- Migration backfills existing orders deterministically and seeds the per-day counter.
+- User applied the migration, generated Prisma Client, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard.
+- A separate new-order uniqueness/browser test remains outstanding.
+
+### Admin order-status management
+- Implemented protected status update endpoint with server-side transition validation and optimistic concurrency protection.
+- Added status history recording previous/new status, administrator, optional note, and timestamp.
+- Admin dashboard offers only valid next statuses and displays audit history.
+- Allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
+- User applied the status-history migration, generated Prisma Client, and confirmed both backend and frontend builds passed.
+- User browser-tested PENDING → APPROVED; the new status persisted after refresh.
+- Fixed the frontend so successful status updates reload the order detail and its audit history immediately.
+- User has now confirmed the status history appears immediately after a status change, without refreshing the page.
 
 ## Current stopping point
 
-Readable order numbers have been applied locally and the user confirmed they display correctly in the admin dashboard. Admin order-status management is now implemented in GitHub and is awaiting local migration, builds, and browser testing.
+Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed a PENDING → APPROVED update, persistence after refresh, and immediate display of its audit-history entry.
 
-**Current next step:** user pulls the latest `main`, applies the Prisma migration for order-status history, generates Prisma Client, builds backend and frontend, then browser-tests permitted status changes and the visible status history.
+**Next step:** finish focused browser checks for other permitted transitions and invalid/terminal transition protection, then agree the meaning of each order status and the intended payment/stock lifecycle before implementing any payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -57,12 +73,15 @@ Readable order numbers have been applied locally and the user confirmed they dis
 - [x] Add an order-status history table recording previous/new status, administrator, optional note, and timestamp; expose the latest history in order details.
 - [x] Add admin dashboard controls for valid next statuses and a visible status-history section.
 - [x] Define allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
-- [ ] Apply the new order-status-history migration locally, generate Prisma Client, and run backend and frontend builds.
-- [ ] Browser-test status changes, invalid transition protection, visible audit history, and persistence after refresh.
+- [x] User applied the order-status-history migration, generated Prisma Client, and confirmed backend and frontend builds passed.
+- [x] Browser-tested PENDING → APPROVED and confirmed the new status persists after refresh.
+- [x] Fixed and verified immediate status-history refresh after a successful update; user confirmed history appears without a page refresh.
+- [ ] Browser-test additional permitted transitions, invalid transition protection, and terminal-state protection.
 - [ ] Define the broader order lifecycle clearly, including what PENDING means and how manual approval relates to future payment collection.
 - [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
 - [ ] Decide stock reservation/decrement and restoration rules only as part of the payment/cancellation/fulfilment lifecycle. Current checkout intentionally does not decrement stock.
-- [ ] Browser-test admin order updates and verify they persist and display correctly.
+- [ ] Browser-test admin order updates across the full intended lifecycle and verify they persist and display correctly.
+- [ ] Test readable order-number uniqueness with a newly created order.
 
 ### 2. Customer dashboard — only after admin order management is completed and tested
 - [ ] Build a customer dashboard separate from the Admin Dashboard.
