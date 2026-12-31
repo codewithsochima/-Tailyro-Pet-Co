@@ -148,7 +148,7 @@ export function createCustomerSessionCookie(token: string): string {
 
   return [
     `${CUSTOMER_SESSION_COOKIE}=${token}`,
-    "Path=/api/customer",
+    "Path=/api",
     "HttpOnly",
     "SameSite=Strict",
     `Max-Age=${SESSION_DURATION_SECONDS}`,
@@ -163,7 +163,7 @@ export function clearCustomerSessionCookie(): string {
 
   return [
     `${CUSTOMER_SESSION_COOKIE}=`,
-    "Path=/api/customer",
+    "Path=/api",
     "HttpOnly",
     "SameSite=Strict",
     "Max-Age=0",
@@ -186,47 +186,52 @@ function readCookie(requestCookie: string | undefined, name: string) {
   return cookie ? cookie.slice(name.length + 1) : null;
 }
 
+async function loadCustomerFromRequest(req: Parameters<RequestHandler>[0]) {
+  const token = readCookie(
+    req.headers.cookie,
+    CUSTOMER_SESSION_COOKIE
+  );
+
+  if (!token) {
+    return null;
+  }
+
+  const payload = verifyCustomerSessionToken(token);
+
+  if (!payload) {
+    return null;
+  }
+
+  return prisma.customer.findUnique({
+    where: { id: payload.sub },
+    select: {
+      id: true,
+      email: true,
+      firstName: true,
+      lastName: true,
+      phone: true,
+      emailVerifiedAt: true,
+    },
+  });
+}
+
+export const optionalCustomer: RequestHandler = async (req, res, next) => {
+  try {
+    res.locals.customer = await loadCustomerFromRequest(req);
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const requireCustomer: RequestHandler = async (req, res, next) => {
   try {
-    const token = readCookie(
-      req.headers.cookie,
-      CUSTOMER_SESSION_COOKIE
-    );
-
-    if (!token) {
-      res.status(401).json({
-        success: false,
-        message: "Customer sign-in is required.",
-      });
-      return;
-    }
-
-    const payload = verifyCustomerSessionToken(token);
-
-    if (!payload) {
-      res.status(401).json({
-        success: false,
-        message: "Your customer session has expired. Please sign in again.",
-      });
-      return;
-    }
-
-    const customer = await prisma.customer.findUnique({
-      where: { id: payload.sub },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        lastName: true,
-        phone: true,
-        emailVerifiedAt: true,
-      },
-    });
+    const customer = await loadCustomerFromRequest(req);
 
     if (!customer) {
       res.status(401).json({
         success: false,
-        message: "This customer account is unavailable.",
+        message: "Customer sign-in is required.",
       });
       return;
     }
