@@ -33,7 +33,7 @@ type AuthMode = 'login' | 'register';
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() ?? '';
 
-export default function CustomerAuthPage() {
+export default function CustomerAuthPage({ ordersOnly = false }: { ordersOnly?: boolean }) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
@@ -65,6 +65,12 @@ export default function CustomerAuthPage() {
       });
     return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => {
+    if (ordersOnly && !checkingSession && !customer) {
+      window.location.replace('/customer');
+    }
+  }, [ordersOnly, checkingSession, customer]);
 
   useEffect(() => {
     if (!customer) {
@@ -227,16 +233,20 @@ export default function CustomerAuthPage() {
         {customer ? (
           <div style={styles.successArea}>
             <div style={styles.successIcon}><ShieldCheck size={30} /></div>
-            <p style={styles.eyebrow}>CUSTOMER ACCOUNT</p>
-            <h1 style={styles.heading}>Welcome, {customer.firstName}!</h1>
-            <p style={styles.description}>You are signed in to your Tailyro customer account.</p>
-            <div style={styles.profile}>
-              <div style={styles.profileRow}><span>Name</span><strong>{customer.firstName} {customer.lastName}</strong></div>
-              <div style={styles.profileRow}><span>Email</span><strong>{customer.email}</strong></div>
-              {customer.phone && <div style={styles.profileRow}><span>Phone</span><strong>{customer.phone}</strong></div>}
-            </div>
+            <p style={styles.eyebrow}>{ordersOnly ? 'ORDER HISTORY' : 'CUSTOMER ACCOUNT'}</p>
+            <h1 style={styles.heading}>{ordersOnly ? 'My Orders' : `Welcome, ${customer.firstName}!`}</h1>
+            <p style={styles.description}>
+              {ordersOnly ? 'View your previous purchases and order statuses.' : 'You are signed in to your Tailyro customer account.'}
+            </p>
+            {!ordersOnly && (
+              <div style={styles.profile}>
+                <div style={styles.profileRow}><span>Name</span><strong>{customer.firstName} {customer.lastName}</strong></div>
+                <div style={styles.profileRow}><span>Email</span><strong>{customer.email}</strong></div>
+                {customer.phone && <div style={styles.profileRow}><span>Phone</span><strong>{customer.phone}</strong></div>}
+              </div>
+            )}
             <section style={styles.ordersSection}>
-              <h2 style={styles.ordersHeading}>Your orders</h2>
+              <h2 style={styles.ordersHeading}>{ordersOnly ? 'Order history' : 'Your orders'}</h2>
               {ordersLoading ? (
                 <p style={styles.ordersMessage}>Loading your order history...</p>
               ) : ordersError ? (
@@ -270,9 +280,11 @@ export default function CustomerAuthPage() {
               )}
             </section>
             <a href="/" style={styles.primaryLink}>Continue shopping</a>
-            <button type="button" onClick={() => void handleSignOut()} disabled={busy} style={styles.textButton}>
-              {busy ? 'Signing out...' : 'Sign out'}
-            </button>
+            {!ordersOnly && (
+              <button type="button" onClick={() => void handleSignOut()} disabled={busy} style={styles.textButton}>
+                {busy ? 'Signing out...' : 'Sign out'}
+              </button>
+            )}
           </div>
         ) : (
           <>
