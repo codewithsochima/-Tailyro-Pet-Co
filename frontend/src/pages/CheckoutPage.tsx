@@ -79,10 +79,20 @@ export default function CheckoutPage() {
         city: customer.city.trim(),
         state: customer.state.trim(),
         postalCode: customer.postalCode.trim(),
-        items: items.map(({ product, quantity }) => ({
-          variantId: product.variantId,
-          quantity,
-        })),
+        items: items.map(({ product, quantity }) => {
+          const variantId = product.variantId;
+
+          if (!variantId) {
+            throw new Error(
+              'One or more products in your cart are missing a backend variant. Please remove those products and add available products again.'
+            );
+          }
+
+          return {
+            variantId,
+            quantity,
+          };
+        }),
       };
 
       const createdOrder = await createOrder(orderPayload);
