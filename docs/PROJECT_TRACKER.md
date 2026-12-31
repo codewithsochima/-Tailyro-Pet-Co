@@ -61,9 +61,13 @@ This file is the persistent checklist for completed work, the current stopping p
 
 ## Current stopping point
 
-Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed a PENDING → APPROVED update, persistence after refresh, and immediate display of its audit-history entry.
+Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed valid fulfillment transitions, immediate audit-history updates, persistence after refresh, and disabled status controls for DELIVERED and REJECTED.
 
-**Next step:** explain and agree the separate order-status, payment-status, and stock lifecycle. Then decide whether to test CANCELLED and backend rejection of invalid transitions before designing payment functionality. Do not begin the customer dashboard until admin order management is completed and tested.
+**Agreed business direction:** Tailyro should collect online payment at checkout before the store approves and fulfils an order. The payment provider must verify successful payment on the backend; a browser-only success message is not sufficient. After verified payment, the store reviews/approves the order, then it can move through processing, shipping, and delivery. If a paid order is rejected or otherwise refunded, the system must support a refund process. Stock reservation/deduction and release rules must be designed alongside this lifecycle, not assumed to happen when an admin changes the order status.
+
+**Important current limitation:** Online payment and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Do not represent the current checkout as paid.
+
+**Next step:** finish the remaining admin status-management checks (CANCELLED terminal protection and backend invalid-transition rejection where practical), then test readable order-number uniqueness with a newly created order. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -83,11 +87,14 @@ Admin order viewing and the first status-management flow are implemented and bui
 - [x] Confirmed DELIVERED has no available status dropdown, preventing further changes in the admin UI.
 - [x] Confirmed REJECTED also has a disabled status dropdown, preventing further changes in the admin UI.
 - [ ] Test CANCELLED terminal protection and backend rejection of invalid transitions where practical.
-- [ ] Define the broader order lifecycle clearly, including what PENDING means and how manual approval relates to future payment collection.
-- [ ] Payment integration is not implemented. Design it as a separate, explicit lifecycle step; do not imply that checkout currently collects payment.
-- [ ] Decide stock reservation/decrement and restoration rules only as part of the payment/cancellation/fulfilment lifecycle. Current checkout intentionally does not decrement stock.
-- [ ] Browser-test admin order updates across the full intended lifecycle and verify they persist and display correctly.
 - [ ] Test readable order-number uniqueness with a newly created order.
+- [ ] Design the payment integration after the remaining admin order-management checks. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
+- [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
+- [ ] Define what happens when a paid order is rejected/cancelled, including refund initiation, refund status tracking, and admin visibility.
+- [ ] Define stock reservation, deduction, release, and restoration rules alongside payment and cancellation handling. Current checkout intentionally does not decrement stock.
+- [ ] Implement payment integration only after provider choice and lifecycle design are agreed. Do not mark payment successful based only on frontend/client input.
+- [ ] Browser-test the complete payment and order lifecycle in the provider's test environment before considering live payments.
+- [ ] Browser-test admin order updates across the full intended lifecycle and verify they persist and display correctly.
 
 ### 2. Customer dashboard — only after admin order management is completed and tested
 - [ ] Build a customer dashboard separate from the Admin Dashboard.
@@ -103,7 +110,7 @@ Admin order viewing and the first status-management flow are implemented and bui
 - [ ] Improve customer order-history cards: product name should be the main heading; order number should appear smaller underneath; retain date, quantity, total price, and status.
 - [ ] Revisit the standalone My Orders header/navigation link when the customer dashboard is ready; My Orders should become a dashboard section.
 
-### 4. Final security review — after implementation and testing are complete
+### 4. Final security review — after implementation and testing
 - [ ] Review Google ID-token verification against the configured Google Client ID and verified-email requirements for account creation/linking.
 - [ ] Add email ownership verification for email/password registration.
 - [ ] Review and implement explicit CSRF token and Origin validation.
