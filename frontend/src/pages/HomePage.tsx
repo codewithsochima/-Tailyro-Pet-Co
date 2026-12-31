@@ -14,7 +14,8 @@ import {
 
 import Header from '../components/home/Header';
 import ProductCard from '../components/home/ProductCard';
-import { products, type Pet } from '../data/home';
+import { products, type Pet, type Product } from '../data/home';
+import { useCart } from '../context/CartContext';
 
 const categories: {
   name: string;
@@ -179,7 +180,8 @@ function SectionHeading({
 }
 
 export default function HomePage() {
-  const [cart, setCart] = useState(0);
+  const { cartCount, addToCart: addProductToCart } = useCart();
+
   const [notice, setNotice] = useState('');
   const [activePetChoice, setActivePetChoice] = useState('All pets');
   const [activePetFilter, setActivePetFilter] = useState<Pet | null>(null);
@@ -209,9 +211,9 @@ export default function HomePage() {
     });
   }, [activePetFilter, query]);
 
-  const addToCart = (productName: string) => {
-    setCart((current) => current + 1);
-    setNotice(`${productName} added to your cart`);
+  const handleAddToCart = (product: Product) => {
+    addProductToCart(product);
+    setNotice(`${product.name} added to your cart`);
 
     window.setTimeout(() => {
       setNotice('');
@@ -223,7 +225,6 @@ export default function HomePage() {
     setActivePetFilter(type === 'pet-parent' ? null : type);
   };
 
-  // Header allows the pet argument to be optional.
   const selectPetFromHeader = (pet?: Pet) => {
     if (!pet) {
       setActivePetFilter(null);
@@ -241,7 +242,7 @@ export default function HomePage() {
       <Header
         query={query}
         onQuery={setQuery}
-        cart={cart}
+        cart={cartCount}
         onPet={selectPetFromHeader}
       />
 
@@ -427,7 +428,7 @@ export default function HomePage() {
                 <ProductCard
                   key={product.id}
                   product={product}
-                  onAdd={() => addToCart(product.name)}
+                  onAdd={() => handleAddToCart(product)}
                 />
               ))}
             </div>

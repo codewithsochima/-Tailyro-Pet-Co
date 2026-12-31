@@ -1,3 +1,4 @@
+
 import { useMemo, useState } from 'react';
 import {
   ArrowRight,
@@ -12,6 +13,7 @@ import {
 import Header from '../components/home/Header';
 import Photo from '../components/home/Photo';
 import { money, products, type Pet, type Product } from '../data/home';
+import { useCart } from '../context/CartContext';
 
 interface DepartmentPageProps {
   pet: Pet;
@@ -127,8 +129,9 @@ export default function DepartmentPage({
 }: DepartmentPageProps) {
   const content = departmentContent[pet];
 
+  const { cartCount, addToCart } = useCart();
+
   const [query, setQuery] = useState('');
-  const [cart, setCart] = useState(0);
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('featured');
   const [saleOnly, setSaleOnly] = useState(false);
@@ -186,8 +189,8 @@ export default function DepartmentPage({
     return result;
   }, [pet, category, query, saleOnly, maxPrice, sort]);
 
-  const addToCart = (product: Product) => {
-    setCart((value) => value + 1);
+  const handleAddToCart = (product: Product) => {
+    addToCart(product);
     setNotice(`${product.name} added to your cart`);
 
     window.setTimeout(() => {
@@ -207,7 +210,7 @@ export default function DepartmentPage({
       <Header
         query={query}
         onQuery={setQuery}
-        cart={cart}
+        cart={cartCount}
         onPet={(next) => {
           window.location.assign(next ? `/${next}` : '/');
         }}
@@ -466,7 +469,7 @@ export default function DepartmentPage({
                       <button
                         type="button"
                         className="department-quick-add"
-                        onClick={() => addToCart(product)}
+                        onClick={() => handleAddToCart(product)}
                         aria-label={`Add ${product.name} to cart`}
                       >
                         +
@@ -505,7 +508,7 @@ export default function DepartmentPage({
                       <button
                         type="button"
                         className="department-add-button"
-                        onClick={() => addToCart(product)}
+                        onClick={() => handleAddToCart(product)}
                       >
                         Add to Cart
                       </button>

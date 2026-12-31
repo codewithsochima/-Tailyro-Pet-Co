@@ -104,7 +104,7 @@ export default function Header({
             </a>
 
             <a
-              href="#cart"
+              href="/cart"
               className="cart-link"
               aria-label={`Cart, ${cart} items`}
             >

@@ -1,29 +1,47 @@
+
 import { useMemo, useState } from 'react';
-import { ChevronRight, Minus, Plus, ShoppingBag, Truck } from 'lucide-react';
+import {
+  ChevronRight,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Truck,
+} from 'lucide-react';
+
 import Header from '../components/home/Header';
 import Photo from '../components/home/Photo';
 import { money, products, type Product } from '../data/home';
+import { useCart } from '../context/CartContext';
 
 interface ProductPageProps {
   product: Product;
 }
 
 export default function ProductPage({ product }: ProductPageProps) {
+  const { cartCount, addToCart } = useCart();
+
   const [query, setQuery] = useState('');
-  const [cart, setCart] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState('');
 
   const relatedProducts = useMemo(
-    () => products.filter((item) => item.pet === product.pet && item.id !== product.id).slice(0, 4),
+    () =>
+      products
+        .filter(
+          (item) =>
+            item.pet === product.pet && item.id !== product.id
+        )
+        .slice(0, 4),
     [product]
   );
 
   const discount = product.compareAt > product.price;
 
-  const addToCart = () => {
-    setCart((current) => current + quantity);
+  const handleAddToCart = () => {
+    addToCart(product, quantity);
+
     setNotice(`${quantity} × ${product.name} added to cart`);
+
     window.setTimeout(() => setNotice(''), 2500);
   };
 
@@ -32,27 +50,39 @@ export default function ProductPage({ product }: ProductPageProps) {
       <Header
         query={query}
         onQuery={setQuery}
-        cart={cart}
-        onPet={(pet) => window.location.assign(pet ? `/${pet}` : '/')}
+        cart={cartCount}
+        onPet={(pet) =>
+          window.location.assign(pet ? `/${pet}` : '/')
+        }
       />
 
       <main className="container">
         <div className="department-breadcrumb">
           <a href="/">Home</a>
           <ChevronRight size={14} />
-          <a href={`/${product.pet}`}>{product.pet === 'dog' ? 'Dog' : 'Cat'}</a>
+          <a href={`/${product.pet}`}>
+            {product.pet === 'dog' ? 'Dog' : 'Cat'}
+          </a>
           <ChevronRight size={14} />
           <span>{product.name}</span>
         </div>
 
         <section className="product-detail-layout">
           <div className="product-detail-image">
-            {discount && <span className="department-sale-badge">On Sale</span>}
+            {discount && (
+              <span className="department-sale-badge">
+                On Sale
+              </span>
+            )}
+
             <Photo file={product.image} alt={product.name} />
           </div>
 
           <div className="product-detail-info">
-            <span className="product-detail-brand">{product.brand}</span>
+            <span className="product-detail-brand">
+              {product.brand}
+            </span>
+
             <h1>{product.name}</h1>
 
             <div className="product-detail-price">
@@ -74,32 +104,45 @@ export default function ProductPage({ product }: ProductPageProps) {
 
             <div className="product-detail-delivery">
               <Truck size={20} />
-              <span>Delivery information available at checkout.</span>
+              <span>
+                Delivery information available at checkout.
+              </span>
             </div>
 
             <div className="product-detail-quantity">
               <span>Quantity</span>
+
               <div>
                 <button
                   type="button"
                   aria-label="Decrease quantity"
                   disabled={quantity <= 1}
-                  onClick={() => setQuantity((value) => Math.max(1, value - 1))}
+                  onClick={() =>
+                    setQuantity((value) => Math.max(1, value - 1))
+                  }
                 >
                   <Minus size={16} />
                 </button>
+
                 <strong>{quantity}</strong>
+
                 <button
                   type="button"
                   aria-label="Increase quantity"
-                  onClick={() => setQuantity((value) => value + 1)}
+                  onClick={() =>
+                    setQuantity((value) => value + 1)
+                  }
                 >
                   <Plus size={16} />
                 </button>
               </div>
             </div>
 
-            <button className="product-detail-add" type="button" onClick={addToCart}>
+            <button
+              className="product-detail-add"
+              type="button"
+              onClick={handleAddToCart}
+            >
               <ShoppingBag size={19} />
               Add to Cart
             </button>
@@ -118,20 +161,40 @@ export default function ProductPage({ product }: ProductPageProps) {
 
           <div className="department-product-grid">
             {relatedProducts.map((item) => (
-              <article className="department-product-card" key={item.id}>
-                <a className="department-product-photo" href={`/product/${item.id}`}>
+              <article
+                className="department-product-card"
+                key={item.id}
+              >
+                <a
+                  className="department-product-photo"
+                  href={`/product/${item.id}`}
+                >
                   <Photo file={item.image} alt={item.name} />
                 </a>
+
                 <div className="department-product-info">
-                  <span className="department-product-brand">{item.brand}</span>
+                  <span className="department-product-brand">
+                    {item.brand}
+                  </span>
+
                   <h3>
-                    <a href={`/product/${item.id}`}>{item.name}</a>
+                    <a href={`/product/${item.id}`}>
+                      {item.name}
+                    </a>
                   </h3>
+
                   <div className="department-product-price">
                     <strong>{money(item.price)}</strong>
-                    {item.compareAt > item.price && <del>{money(item.compareAt)}</del>}
+
+                    {item.compareAt > item.price && (
+                      <del>{money(item.compareAt)}</del>
+                    )}
                   </div>
-                  <a className="department-add-button product-view-link" href={`/product/${item.id}`}>
+
+                  <a
+                    className="department-add-button product-view-link"
+                    href={`/product/${item.id}`}
+                  >
                     View Product
                   </a>
                 </div>
@@ -141,7 +204,11 @@ export default function ProductPage({ product }: ProductPageProps) {
         </section>
       </main>
 
-      {notice && <div className="toast" role="status">{notice}</div>}
+      {notice && (
+        <div className="toast" role="status">
+          {notice}
+        </div>
+      )}
     </div>
   );
 }
