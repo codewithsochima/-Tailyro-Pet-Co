@@ -398,29 +398,50 @@ router.post("/", optionalCustomer, async (req, res) => {
     const shippingCost = 0;
     const total = subtotal;
 
-    const order = await prisma.order.create({
-      data: {
-        ...(customer ? { customerId: customer.id } : {}),
-        customerName: customerName.trim(),
-        customerEmail: email,
-        customerPhone: customerPhone.trim(),
-        country: country.trim(),
-        addressLine1: addressLine1.trim(),
-        addressLine2: isText(addressLine2) ? addressLine2.trim() : null,
-        city: city.trim(),
-        state: state.trim(),
-        postalCode: postalCode.trim(),
-        currency: "USD",
-        subtotal,
-        shippingCost,
-        total,
-        status: "PENDING",
-        paymentStatus: "PENDING",
-        items: {
-          create: orderItems.map(({ variantId: _variantId, ...item }) => item),
+    const order = await prisma.$transaction(async (transaction) => {
+      const dateKey = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const counters = await transaction.$queryRaw<Array<{ lastNumber: number }>>`
+        INSERT INTO "OrderNumberCounter" ("dateKey", "lastNumber", "updatedAt")
+        VALUES (${dateKey}, 1, CURRENT_TIMESTAMP)
+        ON CONFLICT ("dateKey")
+        DO UPDATE SET
+          "lastNumber" = "OrderNumberCounter"."lastNumber" + 1,
+          "updatedAt" = CURRENT_TIMESTAMP
+        RETURNING "lastNumber"
+      `;
+
+      const nextNumber = counters[0]?.lastNumber;
+      if (!nextNumber) {
+        throw new Error("Unable to generate a unique order number.");
+      }
+
+      const orderNumber = `TLY-${dateKey}-${String(nextNumber).padStart(4, "0")}`;
+
+      return transaction.order.create({
+        data: {
+          orderNumber,
+          ...(customer ? { customerId: customer.id } : {}),
+          customerName: customerName.trim(),
+          customerEmail: email,
+          customerPhone: customerPhone.trim(),
+          country: country.trim(),
+          addressLine1: addressLine1.trim(),
+          addressLine2: isText(addressLine2) ? addressLine2.trim() : null,
+          city: city.trim(),
+          state: state.trim(),
+          postalCode: postalCode.trim(),
+          currency: "USD",
+          subtotal,
+          shippingCost,
+          total,
+          status: "PENDING",
+          paymentStatus: "PENDING",
+          items: {
+            create: orderItems.map(({ variantId: _variantId, ...item }) => item),
+          },
         },
-      },
-      include: { items: true },
+        include: { items: true },
+      });
     });
 
     return res.status(201).json({
