@@ -150,6 +150,12 @@ model ProductImage {
   @@index([productId])
 }
 
+model OrderNumberCounter {
+  dateKey    String   @id
+  lastNumber Int
+  updatedAt  DateTime @updatedAt
+}
+
 model Order {
   id              String        @id @default(cuid())
   orderNumber     String        @unique @default(cuid())
