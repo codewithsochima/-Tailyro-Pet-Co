@@ -253,7 +253,7 @@ router.patch("/admin/:orderId/status", requireAdmin, async (req, res) => {
     const updatedOrder = await prisma.$transaction(async (transaction) => {
       const existing = await transaction.order.findUnique({
         where: { id: orderId },
-        select: { id: true, status: true },
+        select: { id: true, status: true, paymentStatus: true },
       });
 
       if (!existing) return null;
@@ -262,9 +262,18 @@ router.patch("/admin/:orderId/status", requireAdmin, async (req, res) => {
         throw new Error("INVALID_STATUS_TRANSITION");
       }
 
+      // An order cannot enter fulfilment until the backend has verified payment.
+      if (requestedStatus === "APPROVED" && existing.paymentStatus !== "PAID") {
+        throw new Error("UNPAID_ORDER_APPROVAL");
+      }
+
       const nextStatus = requestedStatus as typeof existing.status;
       const updateResult = await transaction.order.updateMany({
-        where: { id: orderId, status: existing.status },
+        where: {
+          id: orderId,
+          status: existing.status,
+          paymentStatus: existing.paymentStatus,
+        },
         data: { status: nextStatus },
       });
 
@@ -311,6 +320,13 @@ router.patch("/admin/:orderId/status", requireAdmin, async (req, res) => {
       return res.status(409).json({
         success: false,
         message: "That status change is not allowed for this order.",
+      });
+    }
+
+    if (error instanceof Error && error.message === "UNPAID_ORDER_APPROVAL") {
+      return res.status(409).json({
+        success: false,
+        message: "This order cannot be approved until its payment has been verified.",
       });
     }
 
