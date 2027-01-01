@@ -121,9 +121,10 @@ Admin order viewing and status management are implemented and tested. The main f
 - Added Refund records linked to the order and the payment attempt, with provider reference, amount, currency, and lifecycle status.
 - Added database checks requiring positive payment/refund amounts and positive reserved quantities.
 - Added migration: `backend/prisma/migrations/20270101120000_add_payment_and_stock_lifecycle/migration.sql`.
-- These are database structures only. Checkout, payment calls, stock reservation logic, webhook processing, refunds, and admin payment UI are not implemented yet. Do not mark the database work complete until Prisma validation, migration application, Prisma Client generation, and backend build have been checked.
+- User confirmed `npx prisma validate` passed, `npx prisma migrate deploy` successfully applied `20270101120000_add_payment_and_stock_lifecycle`, and `npx prisma generate` successfully generated Prisma Client 7.10.1. The user-provided terminal output ended at `> tsc` without showing the build completion message or exit code, so backend build success remains unconfirmed.
+- These are database structures only. Checkout, payment calls, stock reservation logic, webhook processing, refunds, and admin payment UI are not implemented yet.
 
-**Next step:** User to pull the schema and migration, then run Prisma validation, apply the migration, regenerate Prisma Client, and build the backend. After the user confirms those checks, continue with backend payment and stock lifecycle implementation. Do not begin the customer dashboard until payment workflow and admin order management are stable.
+**Next step:** Confirm the backend build completed successfully (the latest terminal output stopped at `> tsc`). Once confirmed, audit the latest GitHub `main` backend order routes, server setup, admin status logic, and relevant frontend checkout flow, then implement the payment/stock lifecycle in small verified stages. Do not begin the customer dashboard until payment workflow and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
