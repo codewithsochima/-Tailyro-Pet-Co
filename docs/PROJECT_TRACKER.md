@@ -112,7 +112,18 @@ Admin order viewing and status management are implemented and tested. The main f
 - Keep payment attempts, webhook events, stock reservations, and refunds as separately tracked records related to the existing order. Preserve existing order numbers and historical orders.
 - Existing order/payment status meanings and migration treatment must be finalised against production data before any schema migration.
 
-**Next step:** Design the exact payment/order/stock lifecycle and USD data model for a Paystack-hosted checkout, including backend verification, signed webhooks, idempotency, refunds, expiry/abandonment, and inventory rules. Recheck current official Paystack docs and business eligibility before implementation. Before code changes, audit current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
+**Database foundation now added to GitHub main (2027-01-01; not yet applied or validated locally):**
+- Preserved existing Decimal(12,2) USD money columns; payment attempts and refunds also use Decimal(12,2). Provider amount conversion will be handled in integer minor units at the API boundary.
+- Expanded order payment states to include REFUND_PENDING, PARTIALLY_REFUNDED, and DISPUTED while retaining existing states.
+- Added PaymentAttempt for multiple attempts/retries per order, with unique provider reference and optional provider transaction ID.
+- Added StockReservation and StockReservationItem to record one active/reusable reservation per order, its expiry, and the reserved product variants/quantities.
+- Added PaymentWebhookEvent with provider/event deduplication key, stored payload, signature-verification marker, processing state, and optional order/payment links.
+- Added Refund records linked to the order and the payment attempt, with provider reference, amount, currency, and lifecycle status.
+- Added database checks requiring positive payment/refund amounts and positive reserved quantities.
+- Added migration: `backend/prisma/migrations/20270101120000_add_payment_and_stock_lifecycle/migration.sql`.
+- These are database structures only. Checkout, payment calls, stock reservation logic, webhook processing, refunds, and admin payment UI are not implemented yet. Do not mark the database work complete until Prisma validation, migration application, Prisma Client generation, and backend build have been checked.
+
+**Next step:** User to pull the schema and migration, then run Prisma validation, apply the migration, regenerate Prisma Client, and build the backend. After the user confirms those checks, continue with backend payment and stock lifecycle implementation. Do not begin the customer dashboard until payment workflow and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
