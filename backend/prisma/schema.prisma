@@ -163,6 +163,7 @@ model ProductVariant {
 
   product      Product @relation(fields: [productId], references: [id], onDelete: Cascade)
   reservations StockReservationItem[]
+  orderItems   OrderItem[]
 
   @@index([productId])
   @@index([cjProductId])
@@ -235,14 +236,17 @@ model OrderItem {
   lineTotal       Decimal  @db.Decimal(12, 2)
   cjProductId     String?
   cjVariantId     String?
+  productVariantId String?
   createdAt       DateTime @default(now())
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull) 
 
   @@index([orderId])
   @@index([sourceProductId])
   @@index([cjProductId])
   @@index([cjVariantId])
+  @@index([productVariantId])
 }
 
 model PaymentAttempt {
