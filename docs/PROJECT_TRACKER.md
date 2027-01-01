@@ -58,7 +58,8 @@ This file is the persistent checklist for completed work, the current stopping p
 - Fixed the frontend so successful status updates reload the order detail and its audit history immediately.
 - User confirmed status history appears immediately after status changes, without refreshing the page.
 - User browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
-- User browser-tested PENDING → CANCELLED; the update worked as expected. Terminal protection after cancellation is now the next backend/API test.
+- User browser-tested PENDING → CANCELLED; the update worked as expected.
+- User tested an attempted CANCELLED → APPROVED change through the authenticated backend API. The backend returned HTTP 409 Conflict with the expected `That status change is not allowed for this order.` response, confirming terminal-state protection is enforced server-side.
 
 ## Current stopping point
 
@@ -68,7 +69,7 @@ Admin order viewing and the status-management UI are implemented and build-verif
 
 **Important current limitation:** Online payment and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Do not represent the current checkout as paid.
 
-**Next step:** test backend rejection of invalid transitions by attempting to change a CANCELLED order through the authenticated API. If that passes, test readable order-number uniqueness with a newly created order. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
+**Next step:** test readable order-number uniqueness by creating a new order and confirming its daily sequence number is distinct and increments correctly. After that check, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -89,7 +90,7 @@ Admin order viewing and the status-management UI are implemented and build-verif
 - [x] Confirmed REJECTED has a disabled status dropdown, preventing further changes in the admin UI.
 - [x] Browser-tested PENDING → CANCELLED; user confirmed the update worked.
 - [x] Confirmed CANCELLED is terminal in the admin UI; user confirmed its dropdown is disabled after cancellation.
-- [ ] Test backend rejection of invalid transitions, including an attempted change from CANCELLED to APPROVED, through the authenticated API.
+- [x] Test backend rejection of invalid transitions through the authenticated API: attempted CANCELLED → APPROVED returned HTTP 409 Conflict with the expected error message.
 - [ ] Test readable order-number uniqueness with a newly created order.
 - [ ] Design the payment integration after the remaining admin order-management checks. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
 - [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
