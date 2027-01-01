@@ -45,7 +45,7 @@ This file is the persistent checklist for completed work, the current stopping p
 - Added daily sequential order numbers in format `TLY-YYYYMMDD-0001`; internal database IDs remain unchanged.
 - Migration backfills existing orders deterministically and seeds the per-day counter.
 - User applied the migration, generated Prisma Client, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard.
-- A separate new-order uniqueness/browser test remains outstanding.
+- User created another order on the same date and confirmed the sequence incremented from `TLY-20270101-0002` to `TLY-20270101-0003`; same-day sequential numbering verified.
 
 ### Admin order-status management
 - Implemented protected status update endpoint with server-side transition validation and optimistic concurrency protection.
@@ -76,7 +76,8 @@ Admin order viewing and the status-management UI are implemented and build-verif
 ### 1. Finish admin order management
 - [x] Implement readable, unique order numbers in format `TLY-YYYYMMDD-0001`. The database `id` remains unchanged for internal relationships. Admin list/detail, customer order history, and checkout confirmation already display the `orderNumber` field.
 - [x] Add a migration that backfills existing orders deterministically (oldest first per UTC date) and seeds the per-day counter without deleting or recreating orders.
-- [x] User applied the readable-order-number migration, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard. A newly created order still needs a separate uniqueness/browser test.
+- [x] User applied the readable-order-number migration, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard.
+- [x] User created consecutive orders on the same date and confirmed the sequence incremented from `TLY-20270101-0002` to `TLY-20270101-0003`; same-day uniqueness and increment verified.
 - [x] Implement admin order-status update endpoint with server-side transition validation and optimistic concurrency protection.
 - [x] Add an order-status history table recording previous/new status, administrator, optional note, and timestamp; expose the latest history in order details.
 - [x] Add admin dashboard controls for valid next statuses and a visible status-history section.
@@ -91,7 +92,7 @@ Admin order viewing and the status-management UI are implemented and build-verif
 - [x] Browser-tested PENDING → CANCELLED; user confirmed the update worked.
 - [x] Confirmed CANCELLED is terminal in the admin UI; user confirmed its dropdown is disabled after cancellation.
 - [x] Test backend rejection of invalid transitions through the authenticated API: attempted CANCELLED → APPROVED returned HTTP 409 Conflict with the expected error message.
-- [ ] Test readable order-number uniqueness with a newly created order.
+- [x] Test readable order-number uniqueness with newly created orders; same-day sequence increment from `0002` to `0003` confirmed.
 - [ ] Design the payment integration after the remaining admin order-management checks. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
 - [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
 - [ ] Define what happens when a paid order is rejected/cancelled, including refund initiation, refund status tracking, and admin visibility.
