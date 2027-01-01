@@ -193,6 +193,7 @@ model Order {
   id              String        @id @default(cuid())
   orderNumber     String        @unique
   customerId      String?
+  checkoutTokenHash String?
   customerEmail   String
   customerName    String
   customerPhone   String
