@@ -136,6 +136,17 @@ Admin order viewing and status management are implemented and tested. The main f
 - Paystack's current docs were rechecked: initialization is server-side via POST `/transaction/initialize` using a secret key and subunit amount; the customer is redirected to the returned authorization URL. Current webhook documentation recommends validating the raw body using the current `Paystack-Signature` scheme (and retaining deprecated `x-paystack-signature` support only during transition). Browser callback alone is not proof of payment. References: https://paystack.com/docs/payments/accept-payments/ ; https://paystack.com/docs/api/transaction/ ; https://paystack.com/docs/payments/webhooks/ .
 - No Paystack secret key or merchant account is configured in the application. An eligible adult business owner must manage provider onboarding and configure any server-side credentials; do not share secret keys in chat or put them in frontend code.
 
+**Protected payment-start route added (2027-01-01; backend build and tests pending):**
+- Added `backend/src/routes/payment.routes.ts` with `POST /api/payments/:orderId/start`.
+- The route checks order ownership using the signed-in customer session for customer orders, or the guest checkout token for guest orders. Guest proof is sent in the `X-Checkout-Token` header and is compared against the stored SHA-256 hash using a constant-time comparison.
+- The route takes the amount and email from the saved order, only allows USD orders that are still PENDING, and requires exact saved product-variant links before reserving stock.
+- It creates a unique payment attempt and calls Paystack's backend transaction-initialize endpoint. It only returns a validated HTTPS Paystack Checkout URL; the secret key stays on the backend. Existing active attempts with a saved checkout URL are reused to reduce duplicate starts.
+- Stock is reserved inside the same database transaction as the payment-attempt record. A clear provider rejection (HTTP 4xx with a negative provider status) marks the attempt failed and releases stock. Network timeouts or unclear provider responses do not release stock because Paystack may have received the request.
+- Registered the route in `backend/src/server.ts` and allowed the guest proof header in CORS.
+- Added an early configuration check for the optional callback URL, before stock is reserved.
+- Important remaining gap: there is not yet a scheduled expiry/release worker, payment verification endpoint, webhook handler, or customer-facing payment redirect. Do not treat this route as a complete payment system or test it with live payment credentials. These pieces must be added before the payment flow is used.
+- User must pull and run the backend build. Build and route tests are pending.
+
 **Unpaid-order approval guard added (2027-01-01; build/test pending):**
 - Updated `backend/src/routes/order.routes.ts` so the admin status endpoint reads the current payment status inside the transaction.
 - The server now rejects PENDING → APPROVED unless `paymentStatus === PAID`, returning HTTP 409 with a clear message.
