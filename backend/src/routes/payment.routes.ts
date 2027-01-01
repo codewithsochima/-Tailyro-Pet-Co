@@ -2,7 +2,7 @@ import { Router } from "express";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { optionalCustomer } from "../lib/customerAuth.js";
 import { prisma } from "../lib/prisma.js";
-import { releaseStockReservation, reserveStockForOrder } from "../lib/stockReservation.js";
+import { commitStockReservation, releaseStockReservation, reserveStockForOrder } from "../lib/stockReservation.js";
 
 const router = Router();
 const RESERVATION_MINUTES = 20;
