@@ -135,3 +135,10 @@ ALTER TABLE "Refund"
 ALTER TABLE "Refund"
     ADD CONSTRAINT "Refund_paymentAttemptId_fkey"
     FOREIGN KEY ("paymentAttemptId") REFERENCES "PaymentAttempt"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+ALTER TABLE "PaymentAttempt"
+    ADD CONSTRAINT "PaymentAttempt_amount_positive_check" CHECK ("amount" > 0);
+ALTER TABLE "StockReservationItem"
+    ADD CONSTRAINT "StockReservationItem_quantity_positive_check" CHECK ("quantity" > 0);
+ALTER TABLE "Refund"
+    ADD CONSTRAINT "Refund_amount_positive_check" CHECK ("amount" > 0);
