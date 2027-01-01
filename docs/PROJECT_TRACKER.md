@@ -100,6 +100,18 @@ Admin order viewing and status management are implemented and tested. The main f
 
 **Important current limitation:** Online payment, exchange-rate display, and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Existing order creation currently hardcodes currency as USD; audit and update the relevant backend/frontend code before payment implementation. Do not represent current checkout as paid or local estimates as available.
 
+**Approved payment and stock design (user approval, 2027-01-01):**
+- Customer places an order; the backend calculates the USD total from database prices.
+- Stock is reserved safely while the customer completes payment. Expired or failed attempts release the reservation; successful payment commits the stock deduction. Concurrency must be handled so two checkouts cannot claim the same available units.
+- Customer is redirected to Paystack-hosted checkout. Tailyro does not collect or store card details.
+- The backend independently verifies the provider transaction, including reference, successful status, exact amount, and USD currency, before marking the payment PAID.
+- Signed provider webhooks are validated and processed idempotently; duplicate notifications must not duplicate payment or stock changes.
+- Only verified paid orders can be approved for fulfilment.
+- Failed or abandoned payments may be retried while valid. Late payments after stock reservation expiry require a safe exception path and must never silently oversell.
+- Refunds are tracked separately and are only marked complete after provider confirmation. Cancellation/rejection of a paid order must follow the refund policy.
+- Keep payment attempts, webhook events, stock reservations, and refunds as separately tracked records related to the existing order. Preserve existing order numbers and historical orders.
+- Existing order/payment status meanings and migration treatment must be finalised against production data before any schema migration.
+
 **Next step:** Design the exact payment/order/stock lifecycle and USD data model for a Paystack-hosted checkout, including backend verification, signed webhooks, idempotency, refunds, expiry/abandonment, and inventory rules. Recheck current official Paystack docs and business eligibility before implementation. Before code changes, audit current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
@@ -110,11 +122,11 @@ Admin order viewing and status management are implemented and tested. The main f
 - [x] Review Paystack's current official card, channel, currency, pricing and checkout documentation. Record supported networks/markets, USD currency availability, current international fee, and USD settlement pilot conditions above.
 - [x] Recommend Paystack-hosted Checkout as the initial integration surface to avoid handling raw card details in Tailyro.
 - [ ] Adult business owner to confirm Paystack account eligibility, international card activation, USD settlement/payout requirements, fees, settlement timing and refund terms directly with Paystack. No live merchant onboarding or account credentials should be handled in this development workflow.
-- [ ] Design USD money storage, local estimate source/cache/timestamp, and currency data model.
-- [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the provider.
-- [ ] Design server-side payment verification, signed webhook validation, idempotency, and payment/order reconciliation. Never trust browser-only success.
+- [ ] Finalise exact USD money representation and local estimate source/cache/timestamp (USD order/payment currency is already agreed).
+- [ ] Finalise exact payment state names and transitions, including pending, successful, failed, abandoned, refund-pending, refunded, and disputed states where supported.
+- [x] Approve server-side verification, signed webhook validation, idempotency, and payment/order reconciliation as mandatory design requirements. Never trust browser-only success.
 - [ ] Define paid-order rejection/cancellation behavior, refund initiation, refund status tracking, and admin visibility.
-- [ ] Define stock reservation, deduction, release, and restoration alongside payment and cancellation handling. Current checkout does not decrement stock.
+- [x] Approve temporary stock reservation, successful-payment commitment, expiry/failure release, and safe late-payment handling. Current checkout does not decrement stock.
 - [ ] Implement payment integration only after provider and lifecycle design are agreed.
 - [ ] Browser-test complete payment and order lifecycle in provider test environment before considering live payments.
 - [ ] Browser-test admin order updates across the full intended lifecycle.
