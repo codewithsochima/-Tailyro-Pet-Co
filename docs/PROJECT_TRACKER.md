@@ -65,41 +65,41 @@ This file is the persistent checklist for completed work, the current stopping p
 
 Admin order viewing and status management are implemented and tested. The main fulfilment transitions, immediate audit-history updates, persistence after refresh, terminal UI protection, backend rejection of invalid transitions, and same-day readable order-number increment have been confirmed by the user.
 
-**Agreed payment and currency direction:** The user selected Option A: USD is Tailyro's base product-pricing and checkout charge currency. Customers should see an estimated equivalent in their local currency, but the payment transaction itself is in USD; the customer's card issuer/bank may perform the conversion and apply its own exchange rate or fees. Do not imply that Tailyro can directly charge every customer's local currency under this option. Local estimates must be labelled estimates, show the rate/source and timestamp where practical, and must not change the USD amount sent to the payment provider. Confirm provider country/card eligibility, USD charge support, settlement requirements, fees, and the merchant's eligible USD settlement arrangement before implementing or promising availability. Payment-provider merchant onboarding and account activation must be handled by the eligible adult business owner.
+**Agreed payment and currency direction:** USD is Tailyro's base product-pricing and checkout charge currency. Customers should see an estimated equivalent in their local currency, but the payment transaction itself remains USD; the customer's card issuer/bank may perform conversion and apply its own exchange rate or fees. Do not imply that Tailyro directly charges every customer's local currency under this option. Local estimates must be labelled estimates, show the rate/source and timestamp where practical, and must not change the USD amount sent to the provider. Payment-provider merchant onboarding and activation must be handled by the eligible adult business owner.
+
+**Provider research checkpoint (documentation reviewed 2027-01-01):**
+- Paystack is the proposed first provider to evaluate, not yet connected or activated for Tailyro.
+- Paystack's current card documentation lists Visa and Mastercard across its supported markets, Verve in Nigeria, and American Express in Nigeria, Kenya, and South Africa. Issuer-issued debit, credit, and prepaid cards are supported where the network/market is available.
+- Paystack's supported-currencies documentation lists USD for Nigeria and Kenya. International card acceptance and USD processing remain subject to account eligibility, activation and provider restrictions.
+- Paystack's pricing page currently lists international transactions at 3.9% + NGN 100. Its page says international card payments settle in NGN by default, with a USD settlement option through a public pilot for eligible merchants using Zenith Bank domiciliary accounts. Fees and terms can change; recheck before launch.
+- Initial integration recommendation: use Paystack-hosted Checkout/redirect rather than collecting card details in Tailyro. This keeps raw card data out of the Tailyro application and reduces PCI scope. Do not implement a custom raw-card form.
+- Official references reviewed: https://paystack.com/docs/v2/payments/channels/cards ; https://paystack.com/docs/payments/payment-channels/ ; https://paystack.com/docs/v2/api/supported-currencies ; https://paystack.com/pricing ; https://paystack.com/docs/v2/payments/online/charge-api
+- Provider and merchant eligibility, international card activation, USD settlement account requirements, settlement timing, transaction fees and refund fees must be confirmed by the business owner directly with Paystack before live payments. This is research, not a guarantee of approval or universal card acceptance.
 
 **Implementation implications to design before coding:**
 - Persist product prices and order/payment amounts in USD using integer minor units (cents) or a suitable exact decimal strategy; avoid floating-point arithmetic for money.
 - Store a currency code explicitly on orders and payment records.
 - Treat local-currency display as a read-only estimate fetched from a reputable exchange-rate source, with caching/refresh policy and a clear timestamp.
 - Never use the display estimate as the payment amount or trust a client-submitted exchange rate.
+- Use provider-hosted checkout; never collect or store raw card number, CVV, or expiry details in Tailyro.
 - Persist provider transaction/reference IDs and verify payment server-to-server before marking payment successful.
-- Define payment states and webhook/idempotency handling before changing order state.
+- Define payment states and webhook signature validation/idempotency before changing order state.
 - Design stock reservation/release/restoration and refund handling together with the payment lifecycle.
 
 **Important current limitation:** Online payment, exchange-rate display, and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Existing order creation currently hardcodes currency as USD; audit and update the relevant backend/frontend code before payment implementation. Do not represent current checkout as paid or local estimates as available.
 
-**Next step:** Continue payment-provider and lifecycle design for USD-denominated checkout with local-currency estimates. Confirm provider support and merchant eligibility from current official documentation, then define payment states, payment verification/webhooks, refund behavior, stock lifecycle, and exact data model. Before code changes, audit the current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
+**Next step:** Design the exact payment/order/stock lifecycle and USD data model for a Paystack-hosted checkout, including backend verification, signed webhooks, idempotency, refunds, expiry/abandonment, and inventory rules. Recheck current official Paystack docs and business eligibility before implementation. Before code changes, audit current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
-### 1. Finish admin order management
-- [x] Implement readable, unique order numbers in format `TLY-YYYYMMDD-0001`; database `id` remains unchanged.
-- [x] Backfill existing readable order numbers deterministically and seed per-day counters.
-- [x] User applied migration, completed backend build, and confirmed readable order numbers display correctly.
-- [x] User created consecutive same-day orders and confirmed sequence incremented from `0002` to `0003`.
-- [x] Implement protected admin order-status endpoint with server-side transition validation and optimistic concurrency.
-- [x] Add order-status history with administrator, optional note, and timestamp.
-- [x] Add admin dashboard controls for valid next statuses and status history.
-- [x] Define valid transitions and terminal states.
-- [x] User applied status-history migration and confirmed backend/frontend builds passed.
-- [x] Browser-test status transitions, immediate history, and persistence.
-- [x] Confirm terminal UI protection for DELIVERED, REJECTED, and CANCELLED.
-- [x] Test backend rejection of CANCELLED → APPROVED; authenticated API returned HTTP 409 and expected message.
-- [x] Verify same-day order-number increment from `0002` to `0003`.
+### 1. Payment integration and order lifecycle
+- [x] Complete admin order-management checks: status transitions, audit history, terminal UI protection, API rejection of invalid transitions, and same-day order-number increment.
 - [x] Agree on USD base pricing and USD checkout charge with estimated local-currency display; actual charge remains USD and issuer conversion may apply.
-- [ ] Verify current payment provider support, country/card eligibility, USD charge and settlement requirements, and fees against official provider documentation; adult business owner handles merchant onboarding.
+- [x] Review Paystack's current official card, channel, currency, pricing and checkout documentation. Record supported networks/markets, USD currency availability, current international fee, and USD settlement pilot conditions above.
+- [x] Recommend Paystack-hosted Checkout as the initial integration surface to avoid handling raw card details in Tailyro.
+- [ ] Adult business owner to confirm Paystack account eligibility, international card activation, USD settlement/payout requirements, fees, settlement timing and refund terms directly with Paystack. No live merchant onboarding or account credentials should be handled in this development workflow.
 - [ ] Design USD money storage, local estimate source/cache/timestamp, and currency data model.
-- [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
+- [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the provider.
 - [ ] Design server-side payment verification, signed webhook validation, idempotency, and payment/order reconciliation. Never trust browser-only success.
 - [ ] Define paid-order rejection/cancellation behavior, refund initiation, refund status tracking, and admin visibility.
 - [ ] Define stock reservation, deduction, release, and restoration alongside payment and cancellation handling. Current checkout does not decrement stock.
@@ -111,7 +111,7 @@ Admin order viewing and status management are implemented and tested. The main f
 - [ ] Build a customer dashboard separate from Admin Dashboard.
 - [ ] Keep `/customer` as sign-in/registration; after sign-in route to proposed `/customer/dashboard`.
 - [ ] Make My Orders a dashboard section, not a separate destination.
-- [ ] Add only functional sections; do not add empty/nonfunctional sections.
+- [ ] Add only functional, supported sections; do not add empty/nonfunctional sections.
 - [ ] Guests must not see signed-in dashboard.
 - [ ] Review customer navigation/header links.
 
@@ -137,7 +137,7 @@ Admin order viewing and status management are implemented and tested. The main f
 ## Working rules
 
 1. Before every code change, fetch and audit current file(s) from GitHub `main`; GitHub `main` is source of truth.
-2. Implement directly in GitHub where supported, then tell user to run `git pull origin main`.
+2. Implement directly in GitHub where supported, then tell the user to run `git pull origin main`.
 3. Work one file at a time where practical and provide complete replacement files, not fragments.
 4. Preserve approved UI, routes, and working behavior unless user approves a change.
 5. Do not claim a build or test passed until user confirms.
