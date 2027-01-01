@@ -98,6 +98,15 @@ export default function CheckoutPage() {
       const createdOrder = await createOrder(orderPayload);
       const createdOrderNumber = createdOrder.orderNumber || '';
 
+      // Keep the guest proof in this tab for the upcoming payment-start step.
+      // It is never placed in the URL or shown on screen.
+      if (createdOrder.checkoutAccessToken) {
+        window.sessionStorage.setItem(
+          `tailyro_checkout_${createdOrder.id}`,
+          createdOrder.checkoutAccessToken
+        );
+      }
+
       setOrderNumber(createdOrderNumber);
       clearCart();
     } catch (error) {
