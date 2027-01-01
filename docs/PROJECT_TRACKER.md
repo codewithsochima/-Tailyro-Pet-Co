@@ -136,6 +136,13 @@ Admin order viewing and status management are implemented and tested. The main f
 - Paystack's current docs were rechecked: initialization is server-side via POST `/transaction/initialize` using a secret key and subunit amount; the customer is redirected to the returned authorization URL. Current webhook documentation recommends validating the raw body using the current `Paystack-Signature` scheme (and retaining deprecated `x-paystack-signature` support only during transition). Browser callback alone is not proof of payment. References: https://paystack.com/docs/payments/accept-payments/ ; https://paystack.com/docs/api/transaction/ ; https://paystack.com/docs/payments/webhooks/ .
 - No Paystack secret key or merchant account is configured in the application. An eligible adult business owner must manage provider onboarding and configure any server-side credentials; do not share secret keys in chat or put them in frontend code.
 
+**Unpaid-order approval guard added (2027-01-01; build/test pending):**
+- Updated `backend/src/routes/order.routes.ts` so the admin status endpoint reads the current payment status inside the transaction.
+- The server now rejects PENDING → APPROVED unless `paymentStatus === PAID`, returning HTTP 409 with a clear message.
+- The conditional update also checks the payment status has not changed since it was read, to reduce race risk.
+- This is a server-side guard; the admin UI is not treated as a security boundary.
+- User must pull and run the backend build. Browser/API verification is still pending.
+
 **Payment integration audit checkpoint (2027-01-01):**
 - Re-fetched the latest Prisma schema, stock reservation helper, order routes, server setup, Prisma client setup, customer/admin auth middleware, checkout page, and order service from GitHub main.
 - Confirmed the payment route does not exist yet. The checkout page still creates an order, stores a guest checkout token in session storage when present, clears the cart, and shows an unpaid order confirmation. It does not start payment.
