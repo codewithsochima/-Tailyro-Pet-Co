@@ -69,7 +69,7 @@ Admin order viewing and the status-management UI are implemented and build-verif
 
 **Important current limitation:** Online payment and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Do not represent the current checkout as paid.
 
-**Next step:** test readable order-number uniqueness by creating a new order and confirming its daily sequence number is distinct and increments correctly. After that check, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
+**Next step:** plan the payment-provider integration and its order/payment/stock lifecycle before implementation. The current code has no payment-provider integration and order creation currently sets currency to USD. Confirm the store's intended customer pricing/charge currency (NGN, USD, or both) before selecting and configuring a provider. Payment-provider merchant account eligibility and onboarding must be handled by the eligible adult business owner. Do not begin the customer dashboard until the payment workflow has been designed and admin order management remains stable.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -93,7 +93,7 @@ Admin order viewing and the status-management UI are implemented and build-verif
 - [x] Confirmed CANCELLED is terminal in the admin UI; user confirmed its dropdown is disabled after cancellation.
 - [x] Test backend rejection of invalid transitions through the authenticated API: attempted CANCELLED → APPROVED returned HTTP 409 Conflict with the expected error message.
 - [x] Test readable order-number uniqueness with newly created orders; same-day sequence increment from `0002` to `0003` confirmed.
-- [ ] Design the payment integration after the remaining admin order-management checks. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
+- [ ] Design the payment integration. Admin order-management checks are complete. Current code has no provider integration and hardcodes order currency as USD; confirm intended customer charge currency before provider selection. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
 - [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
 - [ ] Define what happens when a paid order is rejected/cancelled, including refund initiation, refund status tracking, and admin visibility.
 - [ ] Define stock reservation, deduction, release, and restoration rules alongside payment and cancellation handling. Current checkout intentionally does not decrement stock.
