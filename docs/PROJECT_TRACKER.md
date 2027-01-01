@@ -59,64 +59,70 @@ This file is the persistent checklist for completed work, the current stopping p
 - User confirmed status history appears immediately after status changes, without refreshing the page.
 - User browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
 - User browser-tested PENDING → CANCELLED; the update worked as expected.
-- User tested an attempted CANCELLED → APPROVED change through the authenticated backend API. The backend returned HTTP 409 Conflict with the expected `That status change is not allowed for this order.` response, confirming terminal-state protection is enforced server-side.
+- User tested an attempted CANCELLED → APPROVED change through the authenticated backend API. The backend returned HTTP 409 Conflict with the expected error message, confirming terminal-state protection is enforced server-side.
 
 ## Current stopping point
 
-Admin order viewing and the status-management UI are implemented and build-verified. The user has confirmed the main fulfilment transitions, immediate audit-history updates, persistence after refresh, and terminal UI protection for DELIVERED, REJECTED, and CANCELLED.
+Admin order viewing and status management are implemented and tested. The main fulfilment transitions, immediate audit-history updates, persistence after refresh, terminal UI protection, backend rejection of invalid transitions, and same-day readable order-number increment have been confirmed by the user.
 
-**Agreed business direction:** Tailyro should collect online payment at checkout before the store approves and fulfils an order. The payment provider must verify successful payment on the backend; a browser-only success message is not sufficient. After verified payment, the store reviews/approves the order, then it can move through processing, shipping, and delivery. If a paid order is rejected or otherwise refunded, the system must support a refund process. Stock reservation/deduction and release rules must be designed alongside this lifecycle, not assumed to happen when an admin changes the order status.
+**Agreed payment and currency direction:** The user selected Option A: USD is Tailyro's base product-pricing and checkout charge currency. Customers should see an estimated equivalent in their local currency, but the payment transaction itself is in USD; the customer's card issuer/bank may perform the conversion and apply its own exchange rate or fees. Do not imply that Tailyro can directly charge every customer's local currency under this option. Local estimates must be labelled estimates, show the rate/source and timestamp where practical, and must not change the USD amount sent to the payment provider. Confirm provider country/card eligibility, USD charge support, settlement requirements, fees, and the merchant's eligible USD settlement arrangement before implementing or promising availability. Payment-provider merchant onboarding and account activation must be handled by the eligible adult business owner.
 
-**Important current limitation:** Online payment and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Do not represent the current checkout as paid.
+**Implementation implications to design before coding:**
+- Persist product prices and order/payment amounts in USD using integer minor units (cents) or a suitable exact decimal strategy; avoid floating-point arithmetic for money.
+- Store a currency code explicitly on orders and payment records.
+- Treat local-currency display as a read-only estimate fetched from a reputable exchange-rate source, with caching/refresh policy and a clear timestamp.
+- Never use the display estimate as the payment amount or trust a client-submitted exchange rate.
+- Persist provider transaction/reference IDs and verify payment server-to-server before marking payment successful.
+- Define payment states and webhook/idempotency handling before changing order state.
+- Design stock reservation/release/restoration and refund handling together with the payment lifecycle.
 
-**Next step:** plan the payment-provider integration and its order/payment/stock lifecycle before implementation. The current code has no payment-provider integration and order creation currently sets currency to USD. Confirm the store's intended customer pricing/charge currency (NGN, USD, or both) before selecting and configuring a provider. Payment-provider merchant account eligibility and onboarding must be handled by the eligible adult business owner. Do not begin the customer dashboard until the payment workflow has been designed and admin order management remains stable.
+**Important current limitation:** Online payment, exchange-rate display, and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Existing order creation currently hardcodes currency as USD; audit and update the relevant backend/frontend code before payment implementation. Do not represent current checkout as paid or local estimates as available.
+
+**Next step:** Continue payment-provider and lifecycle design for USD-denominated checkout with local-currency estimates. Confirm provider support and merchant eligibility from current official documentation, then define payment states, payment verification/webhooks, refund behavior, stock lifecycle, and exact data model. Before code changes, audit the current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
 ### 1. Finish admin order management
-- [x] Implement readable, unique order numbers in format `TLY-YYYYMMDD-0001`. The database `id` remains unchanged for internal relationships. Admin list/detail, customer order history, and checkout confirmation already display the `orderNumber` field.
-- [x] Add a migration that backfills existing orders deterministically (oldest first per UTC date) and seeds the per-day counter without deleting or recreating orders.
-- [x] User applied the readable-order-number migration, completed the backend build, and confirmed readable order numbers display correctly in the admin dashboard.
-- [x] User created consecutive orders on the same date and confirmed the sequence incremented from `TLY-20270101-0002` to `TLY-20270101-0003`; same-day uniqueness and increment verified.
-- [x] Implement admin order-status update endpoint with server-side transition validation and optimistic concurrency protection.
-- [x] Add an order-status history table recording previous/new status, administrator, optional note, and timestamp; expose the latest history in order details.
-- [x] Add admin dashboard controls for valid next statuses and a visible status-history section.
-- [x] Define allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
-- [x] User applied the order-status-history migration, generated Prisma Client, and confirmed backend and frontend builds passed.
-- [x] Browser-tested PENDING → APPROVED and confirmed the new status persists after refresh.
-- [x] Fixed and verified immediate status-history refresh after a successful update; user confirmed history appears without a page refresh.
-- [x] Browser-tested PENDING → APPROVED, APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; verify history entries appear immediately with timestamps and final status persists after refresh.
-- [x] Browser-tested REJECTED as a PENDING → REJECTED transition; the history records the change and administrator name.
-- [x] Confirmed DELIVERED has no available status dropdown, preventing further changes in the admin UI.
-- [x] Confirmed REJECTED has a disabled status dropdown, preventing further changes in the admin UI.
-- [x] Browser-tested PENDING → CANCELLED; user confirmed the update worked.
-- [x] Confirmed CANCELLED is terminal in the admin UI; user confirmed its dropdown is disabled after cancellation.
-- [x] Test backend rejection of invalid transitions through the authenticated API: attempted CANCELLED → APPROVED returned HTTP 409 Conflict with the expected error message.
-- [x] Test readable order-number uniqueness with newly created orders; same-day sequence increment from `0002` to `0003` confirmed.
-- [ ] Design the payment integration. Admin order-management checks are complete. Current code has no provider integration and hardcodes order currency as USD; confirm intended customer charge currency before provider selection. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
+- [x] Implement readable, unique order numbers in format `TLY-YYYYMMDD-0001`; database `id` remains unchanged.
+- [x] Backfill existing readable order numbers deterministically and seed per-day counters.
+- [x] User applied migration, completed backend build, and confirmed readable order numbers display correctly.
+- [x] User created consecutive same-day orders and confirmed sequence incremented from `0002` to `0003`.
+- [x] Implement protected admin order-status endpoint with server-side transition validation and optimistic concurrency.
+- [x] Add order-status history with administrator, optional note, and timestamp.
+- [x] Add admin dashboard controls for valid next statuses and status history.
+- [x] Define valid transitions and terminal states.
+- [x] User applied status-history migration and confirmed backend/frontend builds passed.
+- [x] Browser-test status transitions, immediate history, and persistence.
+- [x] Confirm terminal UI protection for DELIVERED, REJECTED, and CANCELLED.
+- [x] Test backend rejection of CANCELLED → APPROVED; authenticated API returned HTTP 409 and expected message.
+- [x] Verify same-day order-number increment from `0002` to `0003`.
+- [x] Agree on USD base pricing and USD checkout charge with estimated local-currency display; actual charge remains USD and issuer conversion may apply.
+- [ ] Verify current payment provider support, country/card eligibility, USD charge and settlement requirements, and fees against official provider documentation; adult business owner handles merchant onboarding.
+- [ ] Design USD money storage, local estimate source/cache/timestamp, and currency data model.
 - [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
-- [ ] Define what happens when a paid order is rejected/cancelled, including refund initiation, refund status tracking, and admin visibility.
-- [ ] Define stock reservation, deduction, release, and restoration rules alongside payment and cancellation handling. Current checkout intentionally does not decrement stock.
-- [ ] Implement payment integration only after provider choice and lifecycle design are agreed. Do not mark payment successful based only on frontend/client input.
-- [ ] Browser-test the complete payment and order lifecycle in the provider's test environment before considering live payments.
-- [ ] Browser-test admin order updates across the full intended lifecycle and verify they persist and display correctly.
+- [ ] Design server-side payment verification, signed webhook validation, idempotency, and payment/order reconciliation. Never trust browser-only success.
+- [ ] Define paid-order rejection/cancellation behavior, refund initiation, refund status tracking, and admin visibility.
+- [ ] Define stock reservation, deduction, release, and restoration alongside payment and cancellation handling. Current checkout does not decrement stock.
+- [ ] Implement payment integration only after provider and lifecycle design are agreed.
+- [ ] Browser-test complete payment and order lifecycle in provider test environment before considering live payments.
+- [ ] Browser-test admin order updates across the full intended lifecycle.
 
-### 2. Customer dashboard — only after admin order management is completed and tested
-- [ ] Build a customer dashboard separate from the Admin Dashboard.
-- [ ] Keep `/customer` as the sign-in/registration entry point; after sign-in, route customers to a dashboard (proposed route: `/customer/dashboard`).
-- [ ] Make My Orders a section within the customer dashboard, rather than a separate navigation destination.
-- [ ] Add only functional, supported sections (potentially profile details, saved addresses, wishlist, security, and Help & Support); do not add empty or nonfunctional sections.
-- [ ] Guest visitors must not see a signed-in customer dashboard.
-- [ ] Review customer navigation/header links when dashboard is implemented.
+### 2. Customer dashboard — only after payment workflow design and admin order management are stable
+- [ ] Build a customer dashboard separate from Admin Dashboard.
+- [ ] Keep `/customer` as sign-in/registration; after sign-in route to proposed `/customer/dashboard`.
+- [ ] Make My Orders a dashboard section, not a separate destination.
+- [ ] Add only functional sections; do not add empty/nonfunctional sections.
+- [ ] Guests must not see signed-in dashboard.
+- [ ] Review customer navigation/header links.
 
 ### 3. Deferred storefront/customer UI polish
-- [ ] When a customer is signed in, replace the header's “Sign in” link with the customer's name and an appropriate account menu/action (for example profile, orders/dashboard, and sign out). Preserve separate admin sign-in.
-- [ ] Improve the order confirmation page layout; current presentation was described as unprofessional. Improve spacing, alignment, and information hierarchy without changing order behavior.
-- [ ] Improve customer order-history cards: product name should be the main heading; order number should appear smaller underneath; retain date, quantity, total price, and status.
-- [ ] Revisit the standalone My Orders header/navigation link when the customer dashboard is ready; My Orders should become a dashboard section.
+- [ ] When signed in, replace header “Sign in” with customer name and suitable account menu; preserve separate admin sign-in.
+- [ ] Improve order confirmation page layout without changing behavior.
+- [ ] Improve order-history cards: product name main heading, order number smaller underneath; retain date, quantity, total, and status.
+- [ ] Revisit standalone My Orders link when dashboard is ready.
 
 ### 4. Final security review — after implementation and testing
-- [ ] Review Google ID-token verification against the configured Google Client ID and verified-email requirements for account creation/linking.
+- [ ] Review Google ID-token verification and verified-email requirements.
 - [ ] Add email ownership verification for email/password registration.
 - [ ] Review and implement explicit CSRF token and Origin validation.
 - [ ] Replace in-memory rate limiting with bounded/shared persistent rate limiting.
@@ -126,15 +132,15 @@ Admin order viewing and the status-management UI are implemented and build-verif
 - [ ] Add structured security event logging and monitoring.
 - [ ] Investigate and resolve the four high-severity npm audit findings previously observed.
 - [ ] Run authentication and authorization security tests.
-- [ ] Reassess admin authentication/setup protections as part of the same review.
+- [ ] Reassess admin authentication/setup protections.
 
 ## Working rules
 
-1. Before every code change, fetch and audit the current file(s) from GitHub `main`; GitHub `main` is the source of truth.
-2. Implement directly in the GitHub repository where supported, then tell the user to run `git pull origin main`.
+1. Before every code change, fetch and audit current file(s) from GitHub `main`; GitHub `main` is source of truth.
+2. Implement directly in GitHub where supported, then tell user to run `git pull origin main`.
 3. Work one file at a time where practical and provide complete replacement files, not fragments.
-4. Preserve existing approved UI, routes, and working behavior unless the user approves a change.
-5. Do not claim a build or test passed until the user confirms it.
+4. Preserve approved UI, routes, and working behavior unless user approves a change.
+5. Do not claim a build or test passed until user confirms.
 6. Separate build verification from browser/runtime verification.
-7. Explain the purpose and consequences of each next step in simple English; avoid scope drift.
-8. Keep this tracker updated whenever an item is completed, deferred, or the stopping point changes.
+7. Explain each next step in simple English; avoid scope drift.
+8. Keep this tracker updated whenever an item is completed, deferred, or stopping point changes.
