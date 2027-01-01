@@ -273,3 +273,15 @@ Admin order viewing and status management are implemented and tested. The main f
 - Ran `npx prisma migrate status` with `DATABASE_URL` loaded from `.env.test`; it found all nine migrations pending.
 - User then ran `npx prisma migrate deploy` with the test database URL loaded from `.env.test`. All nine migrations applied successfully to `tailyro_test_db`.
 - Live `tailyro_db` was not targeted. Next: inspect the test database tables and prepare controlled test records, then test reservation expiry, repeat-run safety, and paid-order protection. Do not enable customer payments; provider verification, webhooks, and late-payment reconciliation are still incomplete.
+
+
+**Local stock-reservation test results (2027-01-01; isolated test database only):**
+- All test scripts were run against `tailyro_test_db`, not the live `tailyro_db`.
+- Expired unpaid reservation: PASS. The worker restored the 2 reserved units, marked the reservation and pending payment attempt EXPIRED, and left the paid order's 3 units reserved.
+- Repeat expiry run: PASS. Stock stayed at 17; the already-expired unpaid reservation was not restored again.
+- Payment succeeds before expiry worker: PASS. The worker skipped the paid order; stock stayed at 18, reservation remained ACTIVE, and payment attempt remained SUCCEEDED.
+- Insufficient stock: PASS. A request for 7 units when only 5 were available was rejected with `INSUFFICIENT_STOCK`; stock stayed at 5 and no reservation was created.
+- Simultaneous reservations: PASS. Two concurrent requests for 4 units each against 5 available units resulted in one successful reservation, one `INSUFFICIENT_STOCK` rejection, one unit remaining, and exactly one reservation.
+- These tests validate the stock reservation and expiry helpers against the local PostgreSQL test database. They do not validate Paystack, real payment verification, webhooks, late-payment reconciliation, or customer-facing checkout.
+- Temporary local-only scripts created for this test exercise included: `verify-test-db.cjs`, `inspect-test-db.cjs`, `inspect-test-records.cjs`, `create-stock-test-fixtures.mjs`, `create-stock-test-fixtures.mts`, `run-stock-expiry-test.mts`, `run-stock-expiry-repeat-test.mts`, `test-paid-before-expiry.mts`, `test-insufficient-stock.mts`, and `test-simultaneous-stock.mts`. They are test utilities, not application source, and must not be committed.
+- Cleanup is pending: remove these temporary local scripts and remove only the fake test fixtures/data from `tailyro_test_db`. Keep the `.env.test` ignore rule and isolated test database available unless the user separately asks to remove them. Do not touch `tailyro_db`.
