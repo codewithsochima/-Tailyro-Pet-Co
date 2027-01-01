@@ -193,12 +193,12 @@ Admin order viewing and status management are implemented and tested. The main f
 7. Explain each next step in simple English; avoid scope drift.
 8. Keep this tracker updated whenever an item is completed, deferred, or stopping point changes.
 
-**Stock reservation helper added (2027-01-01; build not yet confirmed):**
+**Stock reservation helper added and build-tested (2027-01-01):**
 - Added `backend/src/lib/stockReservation.ts` with transaction-only helpers to reserve stock, release/expire a reservation once, and commit a reservation after verified payment.
 - Stock is reduced with a guarded database update that only succeeds when enough units remain. A failed item update throws so the caller's full transaction can roll back.
 - Releasing an ACTIVE reservation first changes its state inside the same transaction, then restores the held quantities. Repeat release calls do not restore stock twice.
 - An active, unexpired reservation can be reused only when its saved variant IDs and quantities match the order. A committed reservation cannot be reused.
-- This helper is not yet connected to checkout or payment start. It has not yet been build-tested or browser-tested. The next step is to pull and build, fix any type errors, then connect it to payment initialization and add safe expiry handling.
+- User confirmed the backend build passed after pulling the helper. It is not yet connected to checkout or payment start, and it has not yet been browser-tested. Next, audit the latest payment-related backend files and connect reservation to the payment start flow with safe expiry handling.
 
 
 **Guest checkout proof added and browser-tested (2027-01-01):**
@@ -207,5 +207,7 @@ Admin order viewing and status management are implemented and tested. The main f
 - Signed-in orders do not need this guest capability because later payment actions will use the verified customer session and match the order's customer ID.
 - The frontend keeps the guest capability in tab-scoped session storage under a key based on the order ID. It is not put in a URL or shown on screen. This is only preparation; no payment endpoint uses it yet.
 - The raw capability must be required by future guest payment-start/status endpoints and compared safely against the stored hash. Never accept an order ID alone as proof.
-- User completed both browser checkout tests after the guest proof change: guest checkout while signed out created order `TLY-20270101-0004`; signed-in checkout created order `TLY-20270101-0005`. Both reached the existing order confirmation flow. This confirms the normal checkout path still works for both guest and signed-in customers. Build and migration confirmation for this exact change should still be recorded separately if not already confirmed.
+- User confirmed `npx prisma validate` passed, migration `20270101130000_add_guest_checkout_proof` applied successfully, and `npx prisma generate` completed successfully (Prisma Client 7.10.1).
+- User confirmed the backend TypeScript build (`npm run build`) passed and the frontend TypeScript/Vite production build (`npm run build`) passed.
+- User completed both browser checkout tests after the guest proof change: guest checkout while signed out created order `TLY-20270101-0004`; signed-in checkout created order `TLY-20270101-0005`. Both reached the existing order confirmation flow. Database, build, and browser checks for this change are now confirmed.
 - No payment is started and the cart/checkout behavior remains as before. Stock reservation is not yet connected.
