@@ -1,6 +1,6 @@
 # Tailyro Pet Co. — Project Tracker
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 This file is the persistent checklist for completed work, the current stopping point, deferred improvements, and the final review. Update it as work is completed. Do not start deferred items before their stated sequence. Preserve existing approved storefront UI and working functionality.
 
@@ -54,20 +54,21 @@ This file is the persistent checklist for completed work, the current stopping p
 - Allowed transitions: PENDING → APPROVED/REJECTED/CANCELLED; APPROVED → PROCESSING/CANCELLED; PROCESSING → SHIPPED/CANCELLED; SHIPPED → DELIVERED. DELIVERED, REJECTED, and CANCELLED are terminal.
 - User applied the status-history migration, generated Prisma Client, and confirmed both backend and frontend builds passed.
 - User browser-tested PENDING → APPROVED and PENDING → REJECTED; status history showed the transition and administrator name.
-- User confirmed REJECTED, like DELIVERED, has a disabled status dropdown and cannot be changed through the admin UI.
+- User confirmed REJECTED, DELIVERED, and CANCELLED have disabled status controls in the admin UI, preventing further changes.
 - Fixed the frontend so successful status updates reload the order detail and its audit history immediately.
-- User has now confirmed the status history appears immediately after a status change, without refreshing the page.
-- User additionally browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
+- User confirmed status history appears immediately after status changes, without refreshing the page.
+- User browser-tested APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; each history entry appeared immediately with its timestamp, and the final DELIVERED status persisted after refresh.
+- User browser-tested PENDING → CANCELLED; the update worked as expected. Terminal protection after cancellation is now the next backend/API test.
 
 ## Current stopping point
 
-Admin order viewing and the first status-management flow are implemented and build-verified. The user has confirmed valid fulfillment transitions, immediate audit-history updates, persistence after refresh, and disabled status controls for DELIVERED and REJECTED.
+Admin order viewing and the status-management UI are implemented and build-verified. The user has confirmed the main fulfilment transitions, immediate audit-history updates, persistence after refresh, and terminal UI protection for DELIVERED, REJECTED, and CANCELLED.
 
 **Agreed business direction:** Tailyro should collect online payment at checkout before the store approves and fulfils an order. The payment provider must verify successful payment on the backend; a browser-only success message is not sufficient. After verified payment, the store reviews/approves the order, then it can move through processing, shipping, and delivery. If a paid order is rejected or otherwise refunded, the system must support a refund process. Stock reservation/deduction and release rules must be designed alongside this lifecycle, not assumed to happen when an admin changes the order status.
 
 **Important current limitation:** Online payment and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Do not represent the current checkout as paid.
 
-**Next step:** finish the remaining admin status-management checks (CANCELLED terminal protection and backend invalid-transition rejection where practical), then test readable order-number uniqueness with a newly created order. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
+**Next step:** test backend rejection of invalid transitions by attempting to change a CANCELLED order through the authenticated API. If that passes, test readable order-number uniqueness with a newly created order. After those checks, design the payment-provider integration and its order/payment/stock lifecycle in detail before implementation. Do not begin the customer dashboard until admin order management is completed and tested.
 
 ## Deferred work — complete in the agreed sequence
 
@@ -82,11 +83,13 @@ Admin order viewing and the first status-management flow are implemented and bui
 - [x] User applied the order-status-history migration, generated Prisma Client, and confirmed backend and frontend builds passed.
 - [x] Browser-tested PENDING → APPROVED and confirmed the new status persists after refresh.
 - [x] Fixed and verified immediate status-history refresh after a successful update; user confirmed history appears without a page refresh.
-- [x] Browser-test PENDING → APPROVED, APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; verify history entries appear immediately with timestamps and final status persists after refresh.
+- [x] Browser-tested PENDING → APPROVED, APPROVED → PROCESSING, PROCESSING → SHIPPED, and SHIPPED → DELIVERED; verify history entries appear immediately with timestamps and final status persists after refresh.
 - [x] Browser-tested REJECTED as a PENDING → REJECTED transition; the history records the change and administrator name.
 - [x] Confirmed DELIVERED has no available status dropdown, preventing further changes in the admin UI.
-- [x] Confirmed REJECTED also has a disabled status dropdown, preventing further changes in the admin UI.
-- [ ] Test CANCELLED terminal protection and backend rejection of invalid transitions where practical.
+- [x] Confirmed REJECTED has a disabled status dropdown, preventing further changes in the admin UI.
+- [x] Browser-tested PENDING → CANCELLED; user confirmed the update worked.
+- [x] Confirmed CANCELLED is terminal in the admin UI; user confirmed its dropdown is disabled after cancellation.
+- [ ] Test backend rejection of invalid transitions, including an attempted change from CANCELLED to APPROVED, through the authenticated API.
 - [ ] Test readable order-number uniqueness with a newly created order.
 - [ ] Design the payment integration after the remaining admin order-management checks. Agreed direction: customer pays online at checkout; backend verifies payment with the provider; store approval and fulfilment follow verified payment.
 - [ ] Define payment states and safe handling for pending, successful, failed, abandoned, refunded, and disputed payments as supported by the chosen provider.
