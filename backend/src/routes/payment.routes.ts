@@ -2,7 +2,7 @@ import { Router } from "express";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { optionalCustomer } from "../lib/customerAuth.js";
 import { prisma } from "../lib/prisma.js";
-import { reserveStockForOrder } from "../lib/stockReservation.js";
+import { releaseStockReservation, reserveStockForOrder } from "../lib/stockReservation.js";
 
 const router = Router();
 const RESERVATION_MINUTES = 20;
@@ -56,6 +56,25 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
       success: false,
       message: "Online payment is not configured yet. Please try again later.",
     });
+  }
+
+  let callbackUrl: string | undefined;
+  if (process.env.PAYSTACK_CALLBACK_URL) {
+    try {
+      const parsedCallback = new URL(process.env.PAYSTACK_CALLBACK_URL);
+      if (
+        (process.env.NODE_ENV === "production" && parsedCallback.protocol !== "https:") ||
+        !["http:", "https:"].includes(parsedCallback.protocol)
+      ) {
+        throw new Error("Invalid callback URL protocol");
+      }
+      callbackUrl = parsedCallback.toString();
+    } catch {
+      return res.status(503).json({
+        success: false,
+        message: "Payment callback settings are not valid. Please contact the store.",
+      });
+    }
   }
 
   const orderIdParam = req.params.orderId;
@@ -221,7 +240,6 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
       });
     }
 
-    const callbackUrl = process.env.PAYSTACK_CALLBACK_URL;
     const payload: Record<string, unknown> = {
       email: order.customerEmail,
       amount: String(amount),
@@ -235,14 +253,7 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
     };
 
     if (callbackUrl) {
-      const parsedCallback = new URL(callbackUrl);
-      if (
-        (process.env.NODE_ENV === "production" && parsedCallback.protocol !== "https:") ||
-        !["http:", "https:"].includes(parsedCallback.protocol)
-      ) {
-        throw new Error("PAYSTACK_CALLBACK_URL must be a valid HTTPS URL in production.");
-      }
-      payload.callback_url = parsedCallback.toString();
+      payload.callback_url = callbackUrl;
     }
 
     let providerResponse: Response;
@@ -295,7 +306,6 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
           });
 
           if (reservation) {
-            const { releaseStockReservation } = await import("../lib/stockReservation.js");
             await releaseStockReservation(transaction, reservation.id, "RELEASED");
           }
 
