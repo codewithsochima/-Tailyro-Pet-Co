@@ -285,7 +285,7 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
     } catch {
       return res.status(502).json({
         success: false,
-        message: "The payment provider returned an unreadable response. The reservation will expire automatically.",
+        message: "The payment provider returned an unreadable response. Please wait and contact support before trying again.",
       });
     }
 
@@ -339,7 +339,7 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
     if (!safeCheckoutUrl || returnedReference !== attempt.reference || !accessCode) {
       return res.status(502).json({
         success: false,
-        message: "The payment provider returned an invalid checkout response. The reservation will expire automatically.",
+        message: "The payment provider returned an invalid checkout response. Please contact support before trying again.",
       });
     }
 
