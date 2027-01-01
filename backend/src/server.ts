@@ -38,6 +38,9 @@ app.use(
   })
 );
 
+// Preserve the exact raw bytes for Paystack webhook signature validation.
+app.use("/api/payments/webhook", express.raw({ type: "application/json", limit: "1mb" }));
+
 app.use(express.json({ limit: "1mb" }));
 
 // Welcome route
