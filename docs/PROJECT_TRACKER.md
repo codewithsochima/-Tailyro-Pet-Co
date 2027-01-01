@@ -263,3 +263,13 @@ Admin order viewing and status management are implemented and tested. The main f
 - This worker does not prove that Paystack did not receive a payment. Late successful payments still need the planned verification/webhook and safe reconciliation path. Customer payments must remain disabled until that work is complete.
 - Commits: expiry worker `ac162603ba91c8931c0059fc7569e9fdccd33d87`; server schedule `a7725cea4090ed9fd795b1bbab3aff72548db530`.
 - User must pull the changes and run the backend build. Runtime/database tests of expiry, repeated runs, concurrency, and late-payment handling remain pending.
+
+
+**Separate local test database prepared (2027-01-01):**
+- Confirmed the original local database is named `tailyro_db` and is used by the Tailyro store. It must not be used for destructive test setup.
+- Created a separate local PostgreSQL database named `tailyro_test_db` in pgAdmin. Confirmed it initially had no public tables.
+- Created backend `.env.test` by copying `.env` and changing only the database name to `tailyro_test_db`. Added `.env.test` to `backend/.gitignore`; `git check-ignore .env.test` confirmed it is ignored.
+- Verified the test connection reports `current_database() = tailyro_test_db`.
+- Ran `npx prisma migrate status` with `DATABASE_URL` loaded from `.env.test`; it found all nine migrations pending.
+- User then ran `npx prisma migrate deploy` with the test database URL loaded from `.env.test`. All nine migrations applied successfully to `tailyro_test_db`.
+- Live `tailyro_db` was not targeted. Next: inspect the test database tables and prepare controlled test records, then test reservation expiry, repeat-run safety, and paid-order protection. Do not enable customer payments; provider verification, webhooks, and late-payment reconciliation are still incomplete.
