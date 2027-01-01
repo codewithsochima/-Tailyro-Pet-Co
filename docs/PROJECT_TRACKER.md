@@ -131,11 +131,12 @@ Admin order viewing and status management are implemented and tested. The main f
 - Added migration: `backend/prisma/migrations/20270101123000_link_order_items_to_variants/migration.sql`.
 - User confirmed the migration was applied locally, Prisma Client was generated, and the backend TypeScript build completed without errors.
 - Updated `backend/src/routes/order.routes.ts` on GitHub main so new order items now save the exact `productVariantId`. Historical order items remain unchanged and may have a null variant link.
-- The order route change is committed but has not yet been pulled, built, or browser-tested locally.
+- User pulled the order-route change and confirmed `npm run build` passed. Browser testing of new order creation with the saved variant link is still pending.
+- Re-audited the latest order route, server setup, Prisma schema, and backend package files on GitHub main. The new order item variant link is present. The current order route still only checks stock; it does not reserve or reduce stock yet. The server currently has no payment route, and no Paystack key is set up.
 - Paystack's current docs were rechecked: initialization is server-side via POST `/transaction/initialize` using a secret key and subunit amount; the customer is redirected to the returned authorization URL. Current webhook documentation recommends validating the raw body using the current `Paystack-Signature` scheme (and retaining deprecated `x-paystack-signature` support only during transition). Browser callback alone is not proof of payment. References: https://paystack.com/docs/payments/accept-payments/ ; https://paystack.com/docs/api/transaction/ ; https://paystack.com/docs/payments/webhooks/ .
 - No Paystack secret key or merchant account is configured in the application. An eligible adult business owner must manage provider onboarding and configure any server-side credentials; do not share secret keys in chat or put them in frontend code.
 
-**Next step:** User to pull the latest order-route change and run the backend build. Then implement safe stock reservation and payment start/check steps against the saved product variant IDs. Do not begin the customer dashboard until payment workflow and admin order management are stable.
+**Next step:** Implement safe, one-time stock reservation and release logic, then connect it to Paystack-hosted payment start and server-side payment checks. The frontend redirect and browser tests follow after the backend pieces are in place. Do not begin the customer dashboard until payment workflow and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
