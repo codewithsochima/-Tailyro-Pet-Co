@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createHash, randomBytes } from "node:crypto";
 import { optionalCustomer, requireCustomer } from "../lib/customerAuth.js";
 import { requireAdmin } from "../lib/adminAuth.js";
 import { prisma } from "../lib/prisma.js";
@@ -539,6 +540,12 @@ router.post("/", optionalCustomer, async (req, res) => {
     const shippingCost = 0;
     const total = subtotal;
 
+    // Guest orders receive a high-entropy checkout capability. Only its hash is stored.
+    const checkoutAccessToken = customer ? null : randomBytes(32).toString("base64url");
+    const checkoutTokenHash = checkoutAccessToken
+      ? createHash("sha256").update(checkoutAccessToken).digest("hex")
+      : null;
+
     const order = await prisma.$transaction(async (transaction) => {
       const dateKey = new Date().toISOString().slice(0, 10).replace(/-/g, "");
       const counters = await transaction.$queryRaw<Array<{ lastNumber: number }>>`
@@ -562,6 +569,7 @@ router.post("/", optionalCustomer, async (req, res) => {
         data: {
           orderNumber,
           ...(customer ? { customerId: customer.id } : {}),
+          ...(checkoutTokenHash ? { checkoutTokenHash } : {}),
           customerName: customerName.trim(),
           customerEmail: email,
           customerPhone: customerPhone.trim(),
@@ -589,6 +597,7 @@ router.post("/", optionalCustomer, async (req, res) => {
       success: true,
       message: "Your order has been received.",
       order,
+      ...(checkoutAccessToken ? { checkoutAccessToken } : {}),
     });
   } catch (error) {
     console.error("Create order error:", error);
