@@ -30,6 +30,7 @@ export interface OrderHistoryItem {
 }
 
 export interface CustomerOrder {
+  checkoutAccessToken?: string;
   id: string;
   orderNumber: string;
   customerName: string;
@@ -49,6 +50,7 @@ interface CreateOrderResponse {
   success?: boolean;
   message?: string;
   order?: CustomerOrder;
+  checkoutAccessToken?: string;
 }
 
 interface CustomerOrdersResponse {
@@ -94,7 +96,12 @@ export async function createOrder(
     throw new Error('The server did not return the created order.');
   }
 
-  return result.order;
+  return {
+    ...result.order,
+    ...(result.checkoutAccessToken
+      ? { checkoutAccessToken: result.checkoutAccessToken }
+      : {}),
+  };
 }
 
 export async function fetchCustomerOrders(): Promise<CustomerOrder[]> {
