@@ -555,6 +555,9 @@ router.post("/:orderId/verify", optionalCustomer, async (req, res) => {
     }
 
     const result = await prisma.$transaction(async (transaction) => {
+      // Serialize verification attempts for this payment so concurrent callback
+      // and webhook requests cannot commit or dispute the same reservation twice.
+      await transaction.$queryRaw`SELECT "id" FROM "PaymentAttempt" WHERE "id" = ${attempt.id} FOR UPDATE`;
       const latestAttempt = await transaction.paymentAttempt.findUnique({
         where: { id: attempt.id },
       });
@@ -846,6 +849,8 @@ router.post("/webhook", async (req, res) => {
     }
 
     await prisma.$transaction(async (transaction) => {
+      // Lock the attempt row to serialize webhook delivery with browser verification.
+      await transaction.$queryRaw`SELECT "id" FROM "PaymentAttempt" WHERE "id" = ${attempt.id} FOR UPDATE`;
       const latestAttempt = await transaction.paymentAttempt.findUnique({ where: { id: attempt.id } });
       const latestOrder = await transaction.order.findUnique({ where: { id: attempt.orderId } });
 
