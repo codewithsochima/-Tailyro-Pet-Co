@@ -519,7 +519,7 @@ router.post("/", optionalCustomer, async (req, res) => {
       const lineTotalCents = unitPriceCents * requestedItem.quantity;
 
       return {
-        variantId: variant.id,
+        productVariantId: variant.id,
         sourceProductId: variant.productId,
         productName: variant.product.name,
         productImage: variant.product.images[0]?.imageUrl ?? null,
@@ -578,7 +578,7 @@ router.post("/", optionalCustomer, async (req, res) => {
           status: "PENDING",
           paymentStatus: "PENDING",
           items: {
-            create: orderItems.map(({ variantId: _variantId, ...item }) => item),
+            create: orderItems,
           },
         },
         include: { items: true },
