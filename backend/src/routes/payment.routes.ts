@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { optionalCustomer } from "../lib/customerAuth.js";
 import { prisma } from "../lib/prisma.js";
 import { commitStockReservation, releaseStockReservation, reserveStockForOrder } from "../lib/stockReservation.js";
@@ -666,6 +666,267 @@ router.post("/:orderId/verify", optionalCustomer, async (req, res) => {
       success: false,
       message: "Unable to verify payment for this order.",
     });
+  }
+});
+
+
+function verifyPaystackWebhookSignature(rawBody: Buffer, headers: {
+  modern?: string;
+  legacy?: string;
+}): boolean {
+  const webhookSecret = process.env.PAYSTACK_WEBHOOK_SECRET;
+  if (headers.modern && webhookSecret) {
+    let timestamp: number | null = null;
+    const signatures: string[] = [];
+
+    for (const part of headers.modern.split(",")) {
+      const separator = part.indexOf("=");
+      if (separator < 0) continue;
+      const key = part.slice(0, separator).trim();
+      const value = part.slice(separator + 1).trim();
+
+      if (key === "t") {
+        if (timestamp !== null || !/^[0-9]+$/.test(value)) return false;
+        timestamp = Number(value);
+      } else if (key === "v1") {
+        const colon = value.indexOf(":");
+        if (colon >= 0) signatures.push(value.slice(colon + 1));
+      }
+    }
+
+    const now = Math.floor(Date.now() / 1000);
+    if (timestamp === null || Math.abs(now - timestamp) > 300) return false;
+
+    const expected = createHmac("sha512", webhookSecret)
+      .update(String(timestamp))
+      .update(".")
+      .update(rawBody)
+      .digest();
+
+    return signatures.some((signature) => {
+      if (!/^[0-9a-f]{128}$/.test(signature)) return false;
+      return timingSafeEqual(expected, Buffer.from(signature, "hex"));
+    });
+  }
+
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (headers.legacy && secretKey && /^[0-9a-f]{128}$/.test(headers.legacy)) {
+    const expected = createHmac("sha512", secretKey).update(rawBody).digest();
+    return timingSafeEqual(expected, Buffer.from(headers.legacy, "hex"));
+  }
+
+  return false;
+}
+
+router.post("/webhook", async (req, res) => {
+  const rawBody = req.body;
+  if (!Buffer.isBuffer(rawBody) || rawBody.length === 0 || rawBody.length > 1024 * 1024) {
+    return res.status(400).send("Invalid webhook body");
+  }
+
+  const validSignature = verifyPaystackWebhookSignature(rawBody, {
+    modern: req.get("paystack-signature") ?? undefined,
+    legacy: req.get("x-paystack-signature") ?? undefined,
+  });
+
+  if (!validSignature) {
+    return res.status(401).send("Invalid webhook signature");
+  }
+
+  let event: unknown;
+  try {
+    event = JSON.parse(rawBody.toString("utf8"));
+  } catch {
+    return res.status(400).send("Invalid webhook JSON");
+  }
+
+  if (!isObject(event) || typeof event.event !== "string" || !isObject(event.data)) {
+    return res.status(400).send("Invalid webhook event");
+  }
+
+  const eventType = event.event;
+  const data = event.data;
+  const reference = typeof data.reference === "string" ? data.reference : null;
+  const providerId = data.id === undefined || data.id === null ? null : String(data.id);
+  const eventIdentity = providerId || reference || createHash("sha256").update(rawBody).digest("hex");
+  const eventKey = `${eventType}:${eventIdentity}`;
+
+  try {
+    const savedEvent = await prisma.paymentWebhookEvent.upsert({
+      where: { provider_eventKey: { provider: "PAYSTACK", eventKey } },
+      create: {
+        provider: "PAYSTACK",
+        eventKey,
+        eventType,
+        reference,
+        payload: event as never,
+        signatureVerified: true,
+        processingStatus: "RECEIVED",
+      },
+      update: {},
+      select: { id: true, processingStatus: true },
+    });
+
+    if (savedEvent.processingStatus === "PROCESSED") {
+      return res.sendStatus(200);
+    }
+
+    if (eventType !== "charge.success") {
+      await prisma.paymentWebhookEvent.update({
+        where: { id: savedEvent.id },
+        data: { processingStatus: "PROCESSED", processedAt: new Date(), failureMessage: null },
+      });
+      return res.sendStatus(200);
+    }
+
+    if (!reference || !process.env.PAYSTACK_SECRET_KEY) {
+      await prisma.paymentWebhookEvent.update({
+        where: { id: savedEvent.id },
+        data: { processingStatus: "FAILED", failureMessage: "Missing transaction reference or provider secret." },
+      });
+      return res.sendStatus(200);
+    }
+
+    const attempt = await prisma.paymentAttempt.findFirst({
+      where: { reference, provider: "PAYSTACK" },
+      include: { order: { select: { id: true, total: true, currency: true, paymentStatus: true } } },
+    });
+
+    if (!attempt) {
+      await prisma.paymentWebhookEvent.update({
+        where: { id: savedEvent.id },
+        data: { processingStatus: "FAILED", failureMessage: "No matching payment attempt was found." },
+      });
+      return res.sendStatus(200);
+    }
+
+    const providerResponse = await fetch(
+      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+          Accept: "application/json",
+        },
+        signal: AbortSignal.timeout(15000),
+      }
+    );
+
+    const providerPayload: unknown = await providerResponse.json();
+    if (!providerResponse.ok || !isObject(providerPayload) || providerPayload.status !== true || !isObject(providerPayload.data)) {
+      throw new Error("Paystack transaction verification was unavailable.");
+    }
+
+    const verified = providerPayload.data;
+    const expectedAmount = toMinorUnits(attempt.amount);
+    const orderAmount = toMinorUnits(attempt.order.total);
+    if (
+      verified.reference !== reference ||
+      verified.status !== "success" ||
+      typeof verified.amount !== "number" ||
+      expectedAmount === null ||
+      orderAmount === null ||
+      expectedAmount !== orderAmount ||
+      verified.amount !== expectedAmount ||
+      verified.currency !== "USD" ||
+      attempt.currency !== "USD" ||
+      attempt.order.currency !== "USD"
+    ) {
+      await prisma.paymentWebhookEvent.update({
+        where: { id: savedEvent.id },
+        data: { processingStatus: "FAILED", failureMessage: "Verified provider transaction did not match the saved order amount, currency, or reference." },
+      });
+      return res.sendStatus(200);
+    }
+
+    const transactionId = verified.id === undefined || verified.id === null ? null : String(verified.id);
+    const paidAt = typeof verified.paid_at === "string" ? new Date(verified.paid_at) : new Date();
+    if (Number.isNaN(paidAt.getTime())) {
+      throw new Error("Paystack returned an invalid payment timestamp.");
+    }
+
+    await prisma.$transaction(async (transaction) => {
+      const latestAttempt = await transaction.paymentAttempt.findUnique({ where: { id: attempt.id } });
+      const latestOrder = await transaction.order.findUnique({ where: { id: attempt.orderId } });
+
+      if (!latestAttempt || !latestOrder) throw new Error("Payment records disappeared during webhook processing.");
+
+      if (latestAttempt.status !== "SUCCEEDED") {
+        if (latestAttempt.status !== "PENDING") {
+          await transaction.paymentAttempt.update({
+            where: { id: latestAttempt.id },
+            data: {
+              status: "SUCCEEDED",
+              providerTransactionId: transactionId,
+              paidAt,
+              failureMessage: "Provider confirmed payment after the attempt was no longer pending. Manual review is required.",
+            },
+          });
+          await transaction.order.update({
+            where: { id: latestOrder.id },
+            data: { paymentStatus: "DISPUTED" },
+          });
+        } else {
+          const reservation = await transaction.stockReservation.findUnique({
+            where: { orderId: latestOrder.id },
+            select: { id: true, status: true, expiresAt: true },
+          });
+          const canCommit = reservation?.status === "ACTIVE" && reservation.expiresAt > new Date();
+
+          if (!reservation || !canCommit || !(await commitStockReservation(transaction, reservation.id))) {
+            await transaction.paymentAttempt.update({
+              where: { id: latestAttempt.id },
+              data: {
+                status: "SUCCEEDED",
+                providerTransactionId: transactionId,
+                paidAt,
+                failureMessage: "Provider confirmed payment but the stock reservation was unavailable or expired. Manual review is required.",
+              },
+            });
+            await transaction.order.update({
+              where: { id: latestOrder.id },
+              data: { paymentStatus: "DISPUTED" },
+            });
+          } else {
+            await transaction.paymentAttempt.update({
+              where: { id: latestAttempt.id },
+              data: { status: "SUCCEEDED", providerTransactionId: transactionId, paidAt, failureMessage: null },
+            });
+            await transaction.order.update({
+              where: { id: latestOrder.id },
+              data: { paymentStatus: "PAID" },
+            });
+          }
+        }
+      }
+
+      await transaction.paymentWebhookEvent.update({
+        where: { id: savedEvent.id },
+        data: {
+          processingStatus: "PROCESSED",
+          processedAt: new Date(),
+          orderId: latestOrder.id,
+          paymentAttemptId: latestAttempt.id,
+          failureMessage: null,
+        },
+      });
+    });
+
+    return res.sendStatus(200);
+  } catch (error) {
+    console.error("Paystack webhook processing error:", error);
+    try {
+      await prisma.paymentWebhookEvent.update({
+        where: { provider_eventKey: { provider: "PAYSTACK", eventKey } },
+        data: {
+          processingStatus: "FAILED",
+          failureMessage: error instanceof Error ? error.message.slice(0, 500) : "Webhook processing failed.",
+        },
+      });
+    } catch (recordError) {
+      console.error("Unable to record webhook processing failure:", recordError);
+    }
+    return res.sendStatus(500);
   }
 });
 
