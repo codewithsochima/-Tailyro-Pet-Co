@@ -239,3 +239,10 @@ Admin order viewing and status management are implemented and tested. The main f
 - User confirmed the backend TypeScript build (`npm run build`) passed and the frontend TypeScript/Vite production build (`npm run build`) passed.
 - User completed both browser checkout tests after the guest proof change: guest checkout while signed out created order `TLY-20270101-0004`; signed-in checkout created order `TLY-20270101-0005`. Both reached the existing order confirmation flow. Database, build, and browser checks for this change are now confirmed.
 - No payment is started and the cart/checkout behavior remains as before. Stock reservation is not yet connected.
+
+
+**Latest payment backend build check (2027-01-01):**
+- User pulled the latest payment-start route, server registration/CORS update, and unpaid-order approval guard from GitHub main.
+- User confirmed `npm run build` in the backend passed.
+- This confirms TypeScript compilation only. Payment route behavior, the unpaid-approval API guard, payment verification, signed webhooks, automatic expiry/release, and browser payment flow have not yet been tested or completed.
+- Next: add safe reservation expiry/reconciliation and server-side payment verification/webhook handling before any customer-facing payment button or live credentials.
