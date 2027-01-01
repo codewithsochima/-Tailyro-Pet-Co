@@ -6,6 +6,7 @@ import productRoutes from "./routes/product.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import adminAuthRoutes from "./routes/adminAuth.routes.js";
 import customerAuthRoutes from "./routes/customerAuth.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
 
 dotenv.config();
 
@@ -32,7 +33,7 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type"],
+    allowedHeaders: ["Content-Type", "X-Checkout-Token"],
   })
 );
 
@@ -81,6 +82,9 @@ app.use("/api/products", productRoutes);
 
 // Customer order creation
 app.use("/api/orders", orderRoutes);
+
+// Payment start and payment lifecycle endpoints
+app.use("/api/payments", paymentRoutes);
 
 // Administrator authentication and session endpoints
 app.use("/api/admin/auth", adminAuthRoutes);
