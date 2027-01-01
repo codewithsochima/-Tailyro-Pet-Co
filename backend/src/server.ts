@@ -7,6 +7,7 @@ import orderRoutes from "./routes/order.routes.js";
 import adminAuthRoutes from "./routes/adminAuth.routes.js";
 import customerAuthRoutes from "./routes/customerAuth.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import { expireDueStockReservations } from "./lib/stockReservationExpiry.js";
 
 dotenv.config();
 
@@ -91,6 +92,33 @@ app.use("/api/admin/auth", adminAuthRoutes);
 
 // Customer registration, email/password login, Google login and sessions
 app.use("/api/customer/auth", customerAuthRoutes);
+
+// Release expired stock reservations once per minute. The database transaction
+// and conditional status update make this safe across multiple backend instances.
+const STOCK_RESERVATION_SWEEP_INTERVAL_MS = 60 * 1000;
+let stockReservationSweepRunning = false;
+
+async function runStockReservationSweep() {
+  if (stockReservationSweepRunning) return;
+
+  stockReservationSweepRunning = true;
+  try {
+    const result = await expireDueStockReservations();
+    if (result.expired > 0 || result.failed > 0) {
+      console.log("Stock reservation expiry sweep:", result);
+    }
+  } catch (error) {
+    console.error("Stock reservation expiry sweep failed:", error);
+  } finally {
+    stockReservationSweepRunning = false;
+  }
+}
+
+// Run once at startup, then check for expired reservations every minute.
+void runStockReservationSweep();
+setInterval(() => {
+  void runStockReservationSweep();
+}, STOCK_RESERVATION_SWEEP_INTERVAL_MS);
 
 // Start server
 app.listen(PORT, () => {
