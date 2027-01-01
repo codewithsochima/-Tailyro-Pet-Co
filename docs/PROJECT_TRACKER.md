@@ -124,7 +124,16 @@ Admin order viewing and status management are implemented and tested. The main f
 - User confirmed `npx prisma validate` passed, `npx prisma migrate deploy` successfully applied `20270101120000_add_payment_and_stock_lifecycle`, and `npx prisma generate` successfully generated Prisma Client 7.10.1. The user-provided terminal output ended at `> tsc` without showing the build completion message or exit code, so backend build success remains unconfirmed.
 - These are database structures only. Checkout, payment calls, stock reservation logic, webhook processing, refunds, and admin payment UI are not implemented yet.
 
-**Next step:** Confirm the backend build completed successfully (the latest terminal output stopped at `> tsc`). Once confirmed, audit the latest GitHub `main` backend order routes, server setup, admin status logic, and relevant frontend checkout flow, then implement the payment/stock lifecycle in small verified stages. Do not begin the customer dashboard until payment workflow and admin order management are stable.
+**Payment implementation preparation (2027-01-01):**
+- User confirmed the backend build completed without errors after the payment/stock lifecycle database migration.
+- Audited latest GitHub `main` order routes, server middleware, checkout page, order service, app routes, and admin order service.
+- Found that OrderItem did not retain the exact ProductVariant ID. Added nullable `OrderItem.productVariantId`, an optional relation to ProductVariant with `onDelete: SetNull`, and the reverse ProductVariant.orderItems relation. This lets new orders preserve the exact stock-keeping variant while leaving historical rows safely null.
+- Added migration: `backend/prisma/migrations/20270101123000_link_order_items_to_variants/migration.sql`.
+- This migration is committed but not yet applied locally. Checkout/order route has not yet been changed to populate this field.
+- Paystack's current docs were rechecked: initialization is server-side via POST `/transaction/initialize` using a secret key and subunit amount; the customer is redirected to the returned authorization URL. Current webhook documentation recommends validating the raw body using the current `Paystack-Signature` scheme (and retaining deprecated `x-paystack-signature` support only during transition). Browser callback alone is not proof of payment. References: https://paystack.com/docs/payments/accept-payments/ ; https://paystack.com/docs/api/transaction/ ; https://paystack.com/docs/payments/webhooks/ .
+- No Paystack secret key or merchant account is configured in the application. An eligible adult business owner must manage provider onboarding and configure any server-side credentials; do not share secret keys in chat or put them in frontend code.
+
+**Next step:** User to pull and apply the OrderItem variant-link migration, regenerate Prisma Client, and confirm the backend build. Then implement stock reservation and payment initialization/verification against the newly persisted variant link. Do not begin the customer dashboard until payment workflow and admin order management are stable.
 
 ## Deferred work — complete in the agreed sequence
 
