@@ -201,11 +201,11 @@ Admin order viewing and status management are implemented and tested. The main f
 - This helper is not yet connected to checkout or payment start. It has not yet been build-tested or browser-tested. The next step is to pull and build, fix any type errors, then connect it to payment initialization and add safe expiry handling.
 
 
-**Guest checkout proof added (2027-01-01; build and browser tests pending):**
+**Guest checkout proof added and browser-tested (2027-01-01):**
 - Added nullable `Order.checkoutTokenHash` and migration `backend/prisma/migrations/20270101130000_add_guest_checkout_proof/migration.sql`. Existing orders remain valid because the new field is nullable.
 - New guest orders receive a cryptographically random 256-bit checkout capability. The backend stores only its SHA-256 hash; the raw value is returned once in the order-creation response.
 - Signed-in orders do not need this guest capability because later payment actions will use the verified customer session and match the order's customer ID.
 - The frontend keeps the guest capability in tab-scoped session storage under a key based on the order ID. It is not put in a URL or shown on screen. This is only preparation; no payment endpoint uses it yet.
 - The raw capability must be required by future guest payment-start/status endpoints and compared safely against the stored hash. Never accept an order ID alone as proof.
-- User must pull, apply the migration, generate Prisma Client, and build both backend and frontend. Then browser-test guest order creation and confirm the existing checkout confirmation still works. Also test signed-in order creation to ensure it does not issue a guest token.
+- User completed both browser checkout tests after the guest proof change: guest checkout while signed out created order `TLY-20270101-0004`; signed-in checkout created order `TLY-20270101-0005`. Both reached the existing order confirmation flow. This confirms the normal checkout path still works for both guest and signed-in customers. Build and migration confirmation for this exact change should still be recorded separately if not already confirmed.
 - No payment is started and the cart/checkout behavior remains as before. Stock reservation is not yet connected.
