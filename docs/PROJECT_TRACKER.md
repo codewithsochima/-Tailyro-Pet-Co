@@ -86,6 +86,18 @@ Admin order viewing and status management are implemented and tested. The main f
 - Define payment states and webhook signature validation/idempotency before changing order state.
 - Design stock reservation/release/restoration and refund handling together with the payment lifecycle.
 
+
+
+**Current GitHub schema/API audit (2027-01-01; planning only, no application code changed):**
+- `OrderStatus` currently has PENDING, APPROVED, REJECTED, PROCESSING, SHIPPED, DELIVERED, CANCELLED; there is no AWAITING_PAYMENT state.
+- `PaymentStatus` currently has only PENDING, PAID, FAILED, REFUNDED. It cannot yet represent abandoned, refund-pending, partially-refunded, or disputed cases.
+- `Order` already stores currency as a string defaulting to USD and uses Decimal(12,2) for subtotal, shipping, and total. Product variant prices and order-item prices also use Decimal(12,2). The order creation route explicitly sets currency to USD.
+- Current checkout creates the order immediately with OrderStatus PENDING and PaymentStatus PENDING, then returns success without starting a payment.
+- Current admin status endpoint allows PENDING → APPROVED without checking PaymentStatus. Before payment launch, server-side rules must prevent store approval/fulfilment until payment is verified, and unpaid/expired orders must not enter the fulfilment path.
+- ProductVariant has stockQuantity, and checkout checks that requested quantity is currently available, but does not reserve or decrement it. Concurrent checkouts could therefore oversell unless reservation is designed atomically.
+- No payment-attempt/transaction model or payment webhook route currently exists.
+- Source files audited on GitHub main: `backend/prisma/schema.prisma`, `backend/src/routes/order.routes.ts`, and `backend/src/server.ts`. No source code was changed in this audit.
+
 **Important current limitation:** Online payment, exchange-rate display, and stock management are not implemented. Checkout currently creates an order with PENDING payment status and does not collect payment or change stock. Existing order creation currently hardcodes currency as USD; audit and update the relevant backend/frontend code before payment implementation. Do not represent current checkout as paid or local estimates as available.
 
 **Next step:** Design the exact payment/order/stock lifecycle and USD data model for a Paystack-hosted checkout, including backend verification, signed webhooks, idempotency, refunds, expiry/abandonment, and inventory rules. Recheck current official Paystack docs and business eligibility before implementation. Before code changes, audit current GitHub `main` files. Do not begin the customer dashboard until payment workflow design and admin order management are stable.
