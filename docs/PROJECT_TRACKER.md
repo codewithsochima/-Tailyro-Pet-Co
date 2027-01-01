@@ -192,3 +192,10 @@ Admin order viewing and status management are implemented and tested. The main f
 6. Separate build verification from browser/runtime verification.
 7. Explain each next step in simple English; avoid scope drift.
 8. Keep this tracker updated whenever an item is completed, deferred, or stopping point changes.
+
+**Stock reservation helper added (2027-01-01; build not yet confirmed):**
+- Added `backend/src/lib/stockReservation.ts` with transaction-only helpers to reserve stock, release/expire a reservation once, and commit a reservation after verified payment.
+- Stock is reduced with a guarded database update that only succeeds when enough units remain. A failed item update throws so the caller's full transaction can roll back.
+- Releasing an ACTIVE reservation first changes its state inside the same transaction, then restores the held quantities. Repeat release calls do not restore stock twice.
+- An active, unexpired reservation can be reused only when its saved variant IDs and quantities match the order. A committed reservation cannot be reused.
+- This helper is not yet connected to checkout or payment start. It has not yet been build-tested or browser-tested. The next step is to pull and build, fix any type errors, then connect it to payment initialization and add safe expiry handling.
