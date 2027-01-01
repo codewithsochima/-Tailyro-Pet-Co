@@ -385,4 +385,288 @@ router.post("/:orderId/start", optionalCustomer, async (req, res) => {
   }
 });
 
+
+type PaystackVerifyResponse = {
+  status?: boolean;
+  message?: string;
+  data?: {
+    id?: number | string;
+    status?: string;
+    reference?: string;
+    amount?: number;
+    currency?: string;
+    paid_at?: string | null;
+  };
+};
+
+router.post("/:orderId/verify", optionalCustomer, async (req, res) => {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+  if (!secretKey) {
+    return res.status(503).json({
+      success: false,
+      message: "Online payment is not configured yet. Please try again later.",
+    });
+  }
+
+  const orderIdParam = req.params.orderId;
+  const orderId = Array.isArray(orderIdParam) ? orderIdParam[0] : orderIdParam;
+  const reference =
+    typeof req.body?.reference === "string" ? req.body.reference.trim() : "";
+
+  if (!orderId || orderId.length > 100 || !reference || reference.length > 200) {
+    return res.status(400).json({
+      success: false,
+      message: "A valid order ID and payment reference are required.",
+    });
+  }
+
+  try {
+    const customer = res.locals.customer as { id: string } | null | undefined;
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      select: {
+        id: true,
+        customerId: true,
+        checkoutTokenHash: true,
+        total: true,
+        currency: true,
+      },
+    });
+
+    if (!order) {
+      return res.status(404).json({ success: false, message: "The order could not be found." });
+    }
+
+    if (order.customerId) {
+      if (!customer || customer.id !== order.customerId) {
+        return res.status(403).json({ success: false, message: "You are not allowed to verify this order." });
+      }
+    } else if (!guestTokenMatches(req.get("x-checkout-token"), order.checkoutTokenHash)) {
+      return res.status(403).json({ success: false, message: "The guest checkout proof is missing or invalid." });
+    }
+
+    const attempt = await prisma.paymentAttempt.findFirst({
+      where: { orderId, reference, provider: "PAYSTACK" },
+      select: { id: true, amount: true, currency: true, status: true, providerTransactionId: true },
+    });
+
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: "The payment attempt could not be found." });
+    }
+
+    if (attempt.status === "SUCCEEDED") {
+      const currentOrder = await prisma.order.findUnique({
+        where: { id: orderId },
+        select: { paymentStatus: true },
+      });
+      return res.json({
+        success: currentOrder?.paymentStatus === "PAID",
+        verified: currentOrder?.paymentStatus === "PAID",
+        manualReview: currentOrder?.paymentStatus === "DISPUTED",
+        message: currentOrder?.paymentStatus === "PAID"
+          ? "This payment has already been verified."
+          : "This payment requires store review. Please contact support.",
+      });
+    }
+
+    if (attempt.status !== "PENDING") {
+      return res.status(409).json({
+        success: false,
+        message: "This payment attempt is no longer available for verification.",
+      });
+    }
+
+    const expectedAmount = toMinorUnits(attempt.amount);
+    const orderAmount = toMinorUnits(order.total);
+    if (
+      expectedAmount === null ||
+      orderAmount === null ||
+      expectedAmount !== orderAmount ||
+      attempt.currency !== "USD" ||
+      order.currency !== "USD"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "The saved payment amount or currency does not match the order.",
+      });
+    }
+
+    let providerResponse: Response;
+    try {
+      providerResponse = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${secretKey}`,
+            Accept: "application/json",
+          },
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: "We could not reach the payment provider to verify this payment. Please try again.",
+      });
+    }
+
+    let providerResult: PaystackVerifyResponse;
+    try {
+      const parsed: unknown = await providerResponse.json();
+      if (!isObject(parsed)) throw new Error("Invalid provider response");
+      providerResult = parsed as PaystackVerifyResponse;
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: "The payment provider returned an unreadable verification response.",
+      });
+    }
+
+    if (!providerResponse.ok || providerResult.status !== true || !providerResult.data) {
+      return res.status(502).json({
+        success: false,
+        message: "The payment provider could not verify this transaction. Please try again.",
+      });
+    }
+
+    const verified = providerResult.data;
+    if (
+      verified.reference !== reference ||
+      verified.status !== "success" ||
+      verified.amount !== expectedAmount ||
+      verified.currency !== "USD" ||
+      (verified.id !== undefined && !/^[0-9]+$/.test(String(verified.id)))
+    ) {
+      return res.status(409).json({
+        success: false,
+        verified: false,
+        message: "The provider transaction details do not match this order. The order has not been marked as paid.",
+      });
+    }
+
+    const transactionId = verified.id === undefined ? null : String(verified.id);
+    const paidAt = verified.paid_at ? new Date(verified.paid_at) : new Date();
+    if (Number.isNaN(paidAt.getTime())) {
+      return res.status(502).json({
+        success: false,
+        message: "The provider returned an invalid payment date. Please contact support.",
+      });
+    }
+
+    const result = await prisma.$transaction(async (transaction) => {
+      const latestAttempt = await transaction.paymentAttempt.findUnique({
+        where: { id: attempt.id },
+      });
+      const latestOrder = await transaction.order.findUnique({
+        where: { id: orderId },
+      });
+
+      if (!latestAttempt || !latestOrder) {
+        throw new Error("PAYMENT_RECORD_NOT_FOUND");
+      }
+
+      if (latestAttempt.status === "SUCCEEDED") {
+        return {
+          paid: latestOrder.paymentStatus === "PAID",
+          manualReview: latestOrder.paymentStatus === "DISPUTED",
+        };
+      }
+
+      if (latestAttempt.status !== "PENDING") {
+        throw new Error("PAYMENT_ATTEMPT_NOT_PENDING");
+      }
+
+      const reservation = await transaction.stockReservation.findUnique({
+        where: { orderId },
+        select: { id: true, status: true, expiresAt: true },
+      });
+
+      const canCommit =
+        reservation?.status === "ACTIVE" &&
+        reservation.expiresAt > new Date();
+
+      if (!canCommit || !reservation) {
+        await transaction.paymentAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            status: "SUCCEEDED",
+            providerTransactionId: transactionId,
+            paidAt,
+            failureMessage: "Provider confirmed payment after the stock reservation expired or became unavailable. Manual review is required.",
+          },
+        });
+        await transaction.order.update({
+          where: { id: orderId },
+          data: { paymentStatus: "DISPUTED" },
+        });
+        return { paid: false, manualReview: true };
+      }
+
+      const committed = await commitStockReservation(transaction, reservation.id);
+      if (!committed) {
+        await transaction.paymentAttempt.update({
+          where: { id: attempt.id },
+          data: {
+            status: "SUCCEEDED",
+            providerTransactionId: transactionId,
+            paidAt,
+            failureMessage: "Provider confirmed payment but stock reservation could not be committed. Manual review is required.",
+          },
+        });
+        await transaction.order.update({
+          where: { id: orderId },
+          data: { paymentStatus: "DISPUTED" },
+        });
+        return { paid: false, manualReview: true };
+      }
+
+      await transaction.paymentAttempt.update({
+        where: { id: attempt.id },
+        data: {
+          status: "SUCCEEDED",
+          providerTransactionId: transactionId,
+          paidAt,
+          failureMessage: null,
+        },
+      });
+      await transaction.order.update({
+        where: { id: orderId },
+        data: { paymentStatus: "PAID" },
+      });
+
+      return { paid: true, manualReview: false };
+    });
+
+    if (result.manualReview) {
+      return res.status(202).json({
+        success: true,
+        verified: true,
+        paid: false,
+        manualReview: true,
+        message: "Paystack confirmed the payment, but the stock reservation is no longer valid. The store must review this payment before fulfilment.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      verified: true,
+      paid: result.paid,
+      message: "Payment verified successfully.",
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "PAYMENT_ATTEMPT_NOT_PENDING") {
+      return res.status(409).json({
+        success: false,
+        message: "This payment attempt changed while verification was running. Please check the order again.",
+      });
+    }
+    console.error("Verify payment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify payment for this order.",
+    });
+  }
+});
+
 export default router;
